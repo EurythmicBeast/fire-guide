@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Playlist Builder</title>
+  <base href="${location.href}"/>
+  <link
+    href="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.0/css/bootstrap.min.css"
+    rel="stylesheet"
+  />
+
+  <!-- CodeMirror CSS -->
+  <link
+    rel="stylesheet"
+    href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.css"
+  />
+  <link
+    rel="stylesheet"
+    href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/theme/dracula.min.css"
+  />
+
+  <!-- CodeMirror Scripts -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/yaml/yaml.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/html/html.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/edit/matchbrackets.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/edit/closebrackets.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/selection/active-line.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/fold/foldcode.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/fold/foldgutter.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/fold/indent-fold.min.js"></script>
+
+  <!-- Supabase Scripts -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body>
+<div class="container mt-5">
+  <div class="row justify-content-center">
+    <div class="col-md-8">
+      <form>
+        <div class="mb-3">
+          <label for="document-url" class="form-label">Document URL</label>
+          <input
+            type="text"
+            class="form-control"
+            id="document-url"
+            placeholder="Enter URL Selector..."
+          />
+        </div>
+        <div class="mb-3">
+          <label for="document-html-output" class="form-label"
+          >Document HTML</label
+          >
+          <textarea
+            class="form-control"
+            id="document-html-output"
+            rows="4"
+          ></textarea>
+        </div>
+
+        <div class="mb-3">
+          <label for="data-url-selector" class="form-label"
+          >URL Selector</label
+          >
+          <input
+            type="text"
+            class="form-control"
+            id="data-url-selector"
+            placeholder="Enter URL Selector..."
+          />
+        </div>
+
+        <div class="mb-3">
+          <label for="data-url-output" class="form-label">URL Output</label>
+          <input type="text" class="form-control" id="data-url-output"/>
+        </div>
+
+        <div class="mb-3">
+          <label for="paragraphs-selector" class="form-label"
+          >Paragraph Selector</label
+          >
+          <input
+            type="text"
+            class="form-control"
+            id="paragraphs-selector"
+            placeholder="Enter Paragraph Selector"
+          />
+        </div>
+
+        <div class="mb-3">
+          <label for="default-banner" class="form-label"
+          >Default Banner</label
+          >
+          <input
+            type="text"
+            class="form-control"
+            id="default-banner"
+            placeholder="Enter Default Banner..."
+          />
+        </div>
+
+        <div class="mb-3">
+          <label for="paragraphs-output" class="form-label"
+          >Paragraph Output</label
+          >
+          <textarea
+            class="form-control"
+            id="paragraphs-output"
+            style="field-sizing: content"
+            onload=""
+          ></textarea>
+        </div>
+
+        <div class="mb-3">
+          <label for="collection-output" class="form-label"
+          >Collection</label
+          >
+          <textarea
+            class="form-control"
+            id="collection-output"
+            rows="4"
+            style="field-sizing: content"
+          ></textarea>
+        </div>
+
+        <button class="btn btn-primary">Submit</button>
+      </form>
+    </div>
+  </div>
+</div>
+<dialog></dialog>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.0/js/bootstrap.bundle.min.js"></script>
+<script src="script.js"></script>
+</body>
+</html>
