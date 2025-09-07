@@ -81,7 +81,7 @@
             </div>
 
             <div>
-                <select id="item-select" onchange="loadSelectedItem()">
+                <select id="item-select" onchange="document.getElementById('item-name').value = value; pullData();">
                     <option value="">Select item...</option>
                 </select>
                 <input type="text" id="item-name" placeholder="Enter name for new item">

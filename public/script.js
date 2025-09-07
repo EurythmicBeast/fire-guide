@@ -6,30 +6,39 @@ const db = firebase.firestore();
 const dataSchema = {
     type: "object",
     properties: {
-        post: { type: "string" },
+        post: { type: [ "string", "null" ] },
         title: { type: "string" },
-        redirect: { type: "string" },
-        countdown: { type: "number" },
         markdown: { type: "string" },
+        frame: { type: "string" },
+        countdown: { type: "number" },
+        redirect: { type: "string" },
+        show: { type: "string" },
         generate: {
-            type: ["object"],
+            type: ["object", "null"],
             properties: {
                 context: { type: "string" },
                 yaml: { type: "string" }
             }
         },
         storage: {
-            type: ["array"],
-            items: {
-                type: ["object"],
-                properties: {
-                    key: { type: "string" },
-                    value: { anyOf: [
-                        {type:"object"}, {type:"array"}, {type:"string"}, {type:"null"}
-                    ] },
+            anyOf: [
+                {
+                    type: ["array"],
+                    items: {
+                        type: ["object"],
+                        properties: {
+                            key: { type: "string" },
+                            value: { anyOf: [
+                                {type:"object"}, {type:"array"}, {type:"string"}, {type:"null"}
+                            ] },
+                        },
+                        required: ["key"]
+                    }
                 },
-                required: ["key"]
-            }
+                {
+                    type: ["object"],
+                }
+            ]
         }
     }
 };
@@ -103,7 +112,9 @@ function login() {
 }
 
 function logout() {
-    auth.signOut();
+    if (prompt('Are you sure you want to logout? (y/[n])').toLowerCase().trim() === 'y') {
+        auth.signOut();
+    }
 }
 
 // Auth state observer
@@ -299,13 +310,6 @@ function cancelEdit() {
     updateDiff();
 }
 
-function loadSelectedItem() {
-    const select = document.getElementById('item-select');
-    document.getElementById('item-name').value = select.value;
-
-    pullData()
-}
-
 async function loadAdminItems() {
     if (!isAdmin) return;
 
@@ -373,34 +377,48 @@ async function processAndDisplayContent(data) {
         user: currentUser,
         window,
     };
+    
+    let postPath = [];
+    
+    while (true) {
+        if (data.generate) {
+            if (data.generate.context) {
+                const contextFunction = Function('user', 'window', 'data', `'use strict'; \n${data.generate.context}`);
+                context = contextFunction(currentUser, window, data)
+        
+                if (!data.generate.yaml){
+                    data = { ...data, ...{ generate: null }, ...context }
+                }
+            }
+        
+            if (data.generate?.yaml) {
+                try {
+                    const generatedYaml = Mustache.render(data.generate.yaml, context);
+                    const generatedData = jsyaml.load(generatedYaml);
+        
+                    data = { ...data, ...{ generate: null }, ...generatedData };
+        
+                } catch (error) {
+                    displayContentError(error, `<pre>${error.message}</pre>`);
+                    return
+                }
+            }
 
-    if (data?.generate?.context) {
-        context = Function('ctx', `'use strict'; ${data.generate.context};`)(context)
-
-        if (!data.generate.yaml){
-            data = { ...data, ...context }
         }
-    }
 
-    // useless but leaving it
-    if (data?.generate?.yaml) {
-        try {
-            const generatedYaml = Mustache.render(data.generate.yaml, context);
-            const generatedData = jsyaml.load(generatedYaml);
-
-            data = { ...data, ...generatedData };
-
-        } catch (error) {
-            displayContentError(error, `<pre>${error.message}</pre>`);
-            return
+        if (data.post) {
+            postPath.push(data.post);
+            const subDoc = await db.collection('posts').doc(data.post).get();
+            if (subDoc.exists) {
+                data = { ...data, ...{ post: null }, ...subDoc.data() }
+            } else {
+                data.markdown = `# 404 \n## No post (${data.post})\n - ${postPath.join('->')}`
+                break;
+            }
         }
-    }
-    if (data?.post) {
-        const subDoc = await db.collection('posts').doc(data.post).get();
-        if (subDoc.exists) {
-            data = { ...data, ...subDoc.data()}
-        } else {
-            data.markdown = `# 404 \n## No post (${data.post})`
+
+        if (!data.post && !data.generate) {
+            break;
         }
     }
 
@@ -418,6 +436,16 @@ function displayContentError(error, message) {
     console.error('Error loading content:', error);
 }
 
+function resizeIframe(obj){
+    obj.style.height = window.innerHeight + 'px';
+}
+window.addEventListener('resize', () => {
+    const iframe = document.getElementById('content-display').querySelector('iframe');
+    if (iframe) {
+        resizeIframe(iframe);
+    }
+});
+
 function displayContent(data) {
     const contentDisplay = document.getElementById('content-display');
     const countdownContainer = document.getElementById('countdown-container');
@@ -432,6 +460,10 @@ function displayContent(data) {
         html += marked.parse(data.markdown);
     }
 
+    if (data.frame) {
+        html += `<div><iframe src="${data.frame}" width="100%" style="border: none; overflow: hidden; display: block; resize: vertical;" onload="resizeIframe(this)"></iframe></div>`;
+    }
+
     if (data.storage) {
         // Display storage data as formatted JSON
         html += `<div>
@@ -440,52 +472,95 @@ function displayContent(data) {
         <textarea id="storage-yaml" rows="9" style="width: 99%; display: none;" readonly>${jsyaml.dump(data.storage)}</textarea>
         </div>`;
 
-        data.storage.forEach(item => {
-            if (!item.value) {
-                localStorage.removeItem(item.key);
-            } else if (typeof(item.value) === 'string') {
-                localStorage.setItem(item.key, item.value);
-            } else {
-                localStorage.setItem(item.key, JSON.stringify(item.value));
-            }
+        // TODO: deprecate this
+        if (typeof(data.storage) === 'array') {
+            data.storage.forEach(item => {
+                if (!item.value) {
+                    localStorage.removeItem(item.key);
+                } else if (typeof(item.value) === 'string') {
+                    localStorage.setItem(item.key, item.value);
+                } else {
+                    localStorage.setItem(item.key, JSON.stringify(item.value));
+                }
 
-        });
+            });
+        }
+
+        if (typeof(data.storage) === 'object') {
+            Object.keys(data.storage).forEach(key => {
+                const value = data.storage[key];
+                
+                if (!value) {
+                    localStorage.removeItem(key);
+                } else if (typeof(value) === 'string') {
+                    localStorage.setItem(key, value);
+                } else {
+                    localStorage.setItem(key, JSON.stringify(value));
+                }
+            });
+        }
+
     }
-
-    // Handle redirect
+    
     if (data.redirect) {
         html += `
         <div><h3>Redirect:</h3>
         <pre>${data.redirect}</pre></div>
         <p><a href="${data.redirect}">Click here to redirect</a></p>
         `;
+    }
 
-        countdownContainer.style.display = 'block';
-        let countdown = data.countdown || 5;
-
-        const timer = setInterval(() => {
-            document.getElementById('countdown').textContent = countdown;
-            countdown--;
-
-            if (countdown < 0) {
-                clearInterval(timer);
-                // window.history.pushState({}, {}, data.redirect)
-                // window.location.assign(data.redirect)
-            }
-
-            if (isAdmin) {
-                clearInterval(timer);
-            }
-        }, 1000);
-
-        countdownContainer.addEventListener('click', () => {
-            clearInterval(timer);
-            console.log('Countdown stopped', countdown, 'timer', timer);
-        })
-
+    if (data.show) {
+        html += `<div><h3>Showing:</h3>
+        <pre>${data.show}</pre></div>
+        <p><button onclick="handleAction(${JSON.stringify({show:data.show})});">Click here to show</button></p>
+        `;
     }
 
     contentDisplay.innerHTML = html;
+
+    if (!data.countdown) {
+        handleAction(data);
+        return;
+    }
+    
+    
+    countdownContainer.style.display = 'block';
+    let countdown = data.countdown;
+
+    const timer = setInterval(() => {
+        document.getElementById('countdown').textContent = countdown;
+        countdown--;
+
+        if (countdown < 0) {
+            clearInterval(timer);
+            handleAction(data);
+        }
+
+        if (isAdmin) {
+            clearInterval(timer);
+        }
+    }, 1000);
+
+    countdownContainer.addEventListener('click', () => {
+        clearInterval(timer);
+        console.log('Countdown stopped', countdown, 'timer', timer);
+    })
+}
+
+function handleAction(data) {
+    // Handle redirect
+    if (data.redirect) {
+        window.history.pushState({}, '', data.redirect);
+        window.location.href = data.redirect;   
+    }
+    
+    if (data.show) {
+        htmx.ajax('GET', data.show, {
+            target: '#content-display',
+            swap: 'innerHTML',
+        });
+    }
 }
 
 function updateStatus(message, type, delay) {
@@ -505,12 +580,3 @@ window.addEventListener('load', () => {
     updateUI();
 });
 
-//
-//document.addEventListener('htmx:beforeSwap', function(evt) {
-//    if (evt.detail.pathInfo.requestPath === '/my-endpoint') {
-//        let parser = new DOMParser();
-//        let doc = parser.parseFromString(evt.detail.serverResponse, 'text/html');
-//        let elementToModify = doc.querySelector('link, scripts');
-//        // doc.querySelectorAll('script[src^=http], link[href^=http]').forEach(t => t.remove())
-//        evt.detail.serverResponse = doc.documentElement.outerHTML;
-//}

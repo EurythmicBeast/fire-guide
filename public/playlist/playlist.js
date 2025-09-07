@@ -1,6 +1,6 @@
 
 // YAML Schema for validation
-const yamlSchema = {
+const playlistYamlSchema = {
     type: "object",
     properties: {
         title: { type: "string", default: "Playlist" },
@@ -39,14 +39,14 @@ const yamlSchema = {
     required: ["media"]
 };
 
-const validate = (new ajv7.Ajv()).compile(yamlSchema);
+const validate = (new ajv7.Ajv()).compile(playlistYamlSchema);
 
 let currentConfig = null;
 let currentMediaIndex = 0;
 let mediaElements = [];
 let currentMediaLoopCount = 0;
 
-document.querySelector('label[for="playlist-yaml-editor"]').title = jsyaml.dump(yamlSchema, { flowLevel: 5 })
+document.querySelector('label[for="playlist-yaml-editor"]').title = jsyaml.dump(playlistYamlSchema, { flowLevel: 5 })
 const playlistYamlEditor = CodeMirror.fromTextArea(document.getElementById('playlist-yaml-editor'), {
     mode: 'text/x-yaml',
     theme: 'dracula',
@@ -244,14 +244,14 @@ function renderPlayer() {
                             })
                             mediaElement.pause();
 
-                            nextMedia();
+                            handleMediaEnd();
                         }
                     }
                 },
                 {
                     type: 'ended',
                     call: function() {
-                        nextMedia();
+                        handleMediaEnd();
                     }
                 },
                 {
@@ -329,10 +329,8 @@ function handleMediaEnd() {
     const mediaLoop = currentMedia.loop || 0;
 
     // Check if current media should loop
-    if (mediaLoop === -1 || currentMediaLoopCount < mediaLoop) {
-        if (mediaLoop !== -1) {
-            currentMediaLoopCount++;
-        }
+    if (mediaLoop > 0 && currentMediaLoopCount < mediaLoop) {
+        currentMediaLoopCount++;
 
         // Restart current media
         const mediaElement = document.querySelector('#media-player video, #media-player audio');
