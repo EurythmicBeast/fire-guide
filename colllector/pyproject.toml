@@ -1,0 +1,14 @@
+[project]
+name = "colllector"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "jmespath>=1.0.1",
+    "nodriver>=0.47.0",
+    "pydantic",
+    "pyperclip",
+    "pyyaml",
+    "requests>=2.32.4",
+]
