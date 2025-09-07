@@ -27,7 +27,7 @@ service cloud.firestore {
 }
 
 function isSuperAdmin() {
-	return request.auth.token.email == '@gmail.com';
+	return request.auth.token.email == ...;
 }
 
 function isAdmin() {
