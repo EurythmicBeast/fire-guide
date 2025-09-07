@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Monaco YAML Editor</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            margin: 0;
+            padding: 20px;
+            background-color: #1e1e1e;
+            color: #ffffff;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        h1 {
+            text-align: center;
+            margin-bottom: 30px;
+            color: #ffffff;
+        }
+
+        .editor-container {
+            border: 2px solid #3c3c3c;
+            border-radius: 8px;
+            overflow: hidden;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+        }
+
+        #monaco-yaml-editor {
+            width: 100%;
+            height: 600px;
+        }
+
+        .toolbar {
+            background-color: #2d2d30;
+            padding: 10px;
+            border-bottom: 1px solid #3c3c3c;
+            display: flex;
+            gap: 10px;
+            align-items: center;
+        }
+
+        .btn {
+            background-color: #0e639c;
+            color: white;
+            border: none;
+            padding: 8px 16px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 14px;
+            transition: background-color 0.2s;
+        }
+
+        .btn:hover {
+            background-color: #1177bb;
+        }
+
+        .btn:disabled {
+            background-color: #666;
+            cursor: not-allowed;
+        }
+
+        .status {
+            margin-left: auto;
+            font-size: 12px;
+            color: #cccccc;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Monaco YAML Editor</h1>
+
+        <div class="editor-container">
+            <div class="toolbar">
+                <button class="btn" onclick="formatYaml()">Format</button>
+                <button class="btn" onclick="validateYaml()">Validate</button>
+                <button class="btn" onclick="clearEditor()">Clear</button>
+                <button class="btn" onclick="loadSample()">Load Sample</button>
+                <div class="status" id="status">Ready</div>
+            </div>
+            <div id="monaco-yaml-editor"></div>
+        </div>
+    </div>
+
+    <script>
+        var require = {
+            paths: {
+                vs: 'https://cdnjs.cloudflare.com/ajax/libs/monaco-editor/0.52.2/min/vs'
+            }
+        };
+    </script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/monaco-editor/0.52.2/min/vs/loader.min.js"></script>
+
+    <script>
+        let yamlEditor;
+
+        require(['vs/editor/editor.main'], function () {
+            // Register YAML language if not already registered
+            if (!monaco.languages.getLanguages().find(lang => lang.id === 'yaml')) {
+                monaco.languages.register({ id: 'yaml' });
+
+                // Basic YAML syntax highlighting
+                monaco.languages.setMonarchTokensProvider('yaml', {
+                    tokenizer: {
+                        root: [
+                            [/^(\s*)([\w\-\s]+)(:)/, ['white', 'key', 'delimiter']],
+                            [/^(\s*)(-\s+)/, ['white', 'delimiter']],
+                            [/#.*$/, 'comment'],
+                            [/"([^"\\]|\\.)*$/, 'string.invalid'],
+                            [/'([^'\\]|\\.)*$/, 'string.invalid'],
+                            [/"/, 'string', '@string_double'],
+                            [/'/, 'string', '@string_single'],
+                            [/\d+/, 'number'],
+                            [/true|false/, 'keyword'],
+                            [/null/, 'keyword'],
+                        ],
+                        string_double: [
+                            [/[^\\"]+/, 'string'],
+                            [/@escapes/, 'string.escape'],
+                            [/\\./, 'string.escape.invalid'],
+                            [/"/, 'string', '@pop']
+                        ],
+                        string_single: [
+                            [/[^\\']+/, 'string'],
+                            [/@escapes/, 'string.escape'],
+                            [/\\./, 'string.escape.invalid'],
+                            [/'/, 'string', '@pop']
+                        ],
+                    },
+                    escapes: /\\(?:[abfnrtv\\"']|x[0-9A-Fa-f]{1,4}|u[0-9A-Fa-f]{4}|U[0-9A-Fa-f]{8})/,
+                });
+            }
+
+            // Create the editor
+            yamlEditor = monaco.editor.create(document.getElementById("monaco-yaml-editor"), {
+                language: "yaml",
+                value: `# Sample YAML Configuration
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: example-config
+  namespace: default
+  labels:
+    app: example
+    version: "1.0"
+data:
+  database:
+    host: localhost
+    port: 5432
+    name: myapp
+  features:
+    - authentication
+    - logging
+    - monitoring
+  settings:
+    debug: true
+    timeout: 30
+    retries: 3`,
+                theme: "vs-dark",
+                lineNumbers: "on",
+                roundedSelection: false,
+                scrollBeyondLastLine: false,
+                readOnly: false,
+                automaticLayout: true,
+                minimap: {
+                    enabled: true
+                },
+                wordWrap: "on",
+                tabSize: 2,
+                insertSpaces: true,
+                fontSize: 14,
+                lineHeight: 20,
+                folding: true,
+                renderWhitespace: "selection"
+            });
+
+            // Add event listeners
+            yamlEditor.onDidChangeModelContent(() => {
+                updateStatus("Modified");
+            });
+
+            // Set initial status
+            updateStatus("Ready");
+        });
+
+        function updateStatus(message) {
+            document.getElementById('status').textContent = message;
+        }
+
+        function formatYaml() {
+            if (yamlEditor) {
+                yamlEditor.getAction('editor.action.formatDocument').run();
+                updateStatus("Formatted");
+            }
+        }
+
+        function validateYaml() {
+            if (!yamlEditor) return;
+
+            try {
+                const content = yamlEditor.getValue();
+                // Basic YAML validation (you could integrate a proper YAML parser here)
+                if (content.trim() === '') {
+                    updateStatus("Empty document");
+                    return;
+                }
+
+                // Simple validation checks
+                const lines = content.split('\n');
+                let hasErrors = false;
+
+                for (let i = 0; i < lines.length; i++) {
+                    const line = lines[i];
+                    // Check for common YAML syntax issues
+                    if (line.includes('\t')) {
+                        updateStatus(`Warning: Tab character found on line ${i + 1}`);
+                        hasErrors = true;
+                        break;
+                    }
+                }
+
+                if (!hasErrors) {
+                    updateStatus("YAML appears valid");
+                }
+            } catch (error) {
+                updateStatus("Validation error: " + error.message);
+            }
+        }
+
+        function clearEditor() {
+            if (yamlEditor) {
+                yamlEditor.setValue('');
+                updateStatus("Cleared");
+            }
+        }
+
+        function loadSample() {
+            if (yamlEditor) {
+                const sampleYaml = `# Kubernetes Deployment Example
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: nginx-deployment
+  labels:
+    app: nginx
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: nginx
+  template:
+    metadata:
+      labels:
+        app: nginx
+    spec:
+      containers:
+      - name: nginx
+        image: nginx:1.21
+        ports:
+        - containerPort: 80
+        env:
+        - name: ENV_VAR
+          value: "production"
+        resources:
+          limits:
+            cpu: 500m
+            memory: 512Mi
+          requests:
+            cpu: 250m
+            memory: 256Mi`;
+                yamlEditor.setValue(sampleYaml);
+                updateStatus("Sample loaded");
+            }
+        }
+
+        // Handle window resize
+        window.addEventListener('resize', () => {
+            if (yamlEditor) {
+                yamlEditor.layout();
+            }
+        });
+    </script>
+</body>
+</html>

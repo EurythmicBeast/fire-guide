@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CodeMirror YAML Editor</title>
+
+    <!-- CodeMirror CSS -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/theme/material-darker.min.css">
+
+    <style>
+        body {
+            margin: 0;
+            padding: 10px;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+        }
+
+        .container {
+            max-width: 100%;
+        }
+
+        .editor-container {
+            border: 1px solid #ccc;
+            height: 70vh;
+            min-height: 400px;
+        }
+
+        .CodeMirror {
+            height: 100%;
+            font-size: 14px;
+        }
+
+        .toolbar {
+            padding: 10px;
+            background: #f5f5f5;
+            border-bottom: 1px solid #ccc;
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        button {
+            padding: 8px 12px;
+            border: 1px solid #ccc;
+            background: white;
+            cursor: pointer;
+            border-radius: 4px;
+            font-size: 14px;
+        }
+
+        button:hover {
+            background: #f0f0f0;
+        }
+
+        .status {
+            margin-left: auto;
+            align-self: center;
+            font-size: 12px;
+            color: #666;
+        }
+
+        @media (max-width: 600px) {
+            .toolbar {
+                flex-direction: column;
+                gap: 5px;
+            }
+
+            .status {
+                margin-left: 0;
+                order: -1;
+            }
+
+            button {
+                width: 100%;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>YAML Editor</h1>
+
+        <div class="editor-container">
+            <div class="toolbar">
+                <button onclick="indentSelection()">Indent</button>
+                <button onclick="unindentSelection()">Unindent</button>
+                <button onclick="formatYaml()">Format</button>
+                <button onclick="validateYaml()">Validate</button>
+                <button onclick="clearEditor()">Clear</button>
+                <button onclick="loadSample()">Sample</button>
+                <div class="status" id="status">Ready</div>
+            </div>
+            <textarea id="yaml-editor"></textarea>
+        </div>
+    </div>
+
+    <!-- CodeMirror Scripts -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/yaml/yaml.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/edit/matchbrackets.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/edit/closebrackets.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/selection/active-line.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/fold/foldcode.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/fold/foldgutter.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/fold/indent-fold.min.js"></script>
+
+    <script>
+        let editor;
+
+        // Initialize CodeMirror
+        editor = CodeMirror.fromTextArea(document.getElementById('yaml-editor'), {
+            mode: 'yaml',
+            theme: 'material-darker',
+            lineNumbers: true,
+            lineWrapping: true,
+            indentUnit: 2,
+            indentWithTabs: false,
+            smartIndent: true,
+            electricChars: true,
+            matchBrackets: true,
+            autoCloseBrackets: true,
+            styleActiveLine: true,
+            foldGutter: true,
+            gutters: ["CodeMirror-linenumbers", "CodeMirror-foldgutter"],
+            tabSize: 2,
+            extraKeys: {
+                "Tab": function(cm) {
+                    if (cm.somethingSelected()) {
+                        cm.indentSelection("add");
+                    } else {
+                        cm.replaceSelection("  ", "end");
+                    }
+                },
+                "Shift-Tab": function(cm) {
+                    cm.indentSelection("subtract");
+                },
+                "Ctrl-/": "toggleComment",
+                "Cmd-/": "toggleComment"
+            },
+            value: `# Sample YAML Configuration
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: example-config
+  namespace: default
+  labels:
+    app: example
+    version: "1.0"
+data:
+  database:
+    host: localhost
+    port: 5432
+    name: myapp
+  features:
+    - authentication
+    - logging
+    - monitoring
+  settings:
+    debug: true
+    timeout: 30
+    retries: 3`
+        });
+
+        // Event listeners
+        editor.on('change', function() {
+            updateStatus('Modified');
+        });
+
+        // Mobile-friendly touch handling
+        editor.on('touchstart', function(cm, event) {
+            // Prevent zoom on double tap
+            event.preventDefault();
+        });
+
+        function updateStatus(message) {
+            document.getElementById('status').textContent = message;
+        }
+
+        function indentSelection() {
+            if (editor.somethingSelected()) {
+                editor.indentSelection("add");
+            } else {
+                // Indent current line
+                const cursor = editor.getCursor();
+                const line = editor.getLine(cursor.line);
+                const newLine = "  " + line;
+                editor.replaceRange(newLine, {line: cursor.line, ch: 0}, {line: cursor.line, ch: line.length});
+                editor.setCursor({line: cursor.line, ch: cursor.ch + 2});
+            }
+            updateStatus('Indented');
+        }
+
+        function unindentSelection() {
+            if (editor.somethingSelected()) {
+                editor.indentSelection("subtract");
+            } else {
+                // Unindent current line
+                const cursor = editor.getCursor();
+                const line = editor.getLine(cursor.line);
+                if (line.startsWith("  ")) {
+                    const newLine = line.substring(2);
+                    editor.replaceRange(newLine, {line: cursor.line, ch: 0}, {line: cursor.line, ch: line.length});
+                    editor.setCursor({line: cursor.line, ch: Math.max(0, cursor.ch - 2)});
+                }
+            }
+            updateStatus('Unindented');
+        }
+
+        function formatYaml() {
+            try {
+                const content = editor.getValue();
+                // Basic YAML formatting - normalize indentation
+                const lines = content.split('\n');
+                const formatted = [];
+                let indentLevel = 0;
+
+                for (let line of lines) {
+                    const trimmed = line.trim();
+                    if (trimmed === '' || trimmed.startsWith('#')) {
+                        formatted.push(line);
+                        continue;
+                    }
+
+                    // Detect list items
+                    if (trimmed.startsWith('- ')) {
+                        formatted.push('  '.repeat(indentLevel) + trimmed);
+                    }
+                    // Detect key-value pairs
+                    else if (trimmed.includes(':')) {
+                        if (trimmed.endsWith(':') || trimmed.match(/:\s*$/)) {
+                            // Key only, increase indent for next items
+                            formatted.push('  '.repeat(indentLevel) + trimmed);
+                            indentLevel++;
+                        } else {
+                            // Key-value pair
+                            formatted.push('  '.repeat(indentLevel) + trimmed);
+                        }
+                    } else {
+                        formatted.push('  '.repeat(indentLevel) + trimmed);
+                    }
+                }
+
+                editor.setValue(formatted.join('\n'));
+                updateStatus('Formatted');
+            } catch (error) {
+                updateStatus('Format error: ' + error.message);
+            }
+        }
+
+        function validateYaml() {
+            try {
+                const content = editor.getValue();
+                if (content.trim() === '') {
+                    updateStatus('Empty document');
+                    return;
+                }
+
+                // Basic YAML validation
+                const lines = content.split('\n');
+                let hasErrors = false;
+
+                for (let i = 0; i < lines.length; i++) {
+                    const line = lines[i];
+
+                    // Check for tabs
+                    if (line.includes('\t')) {
+                        updateStatus(`Error: Tab character on line ${i + 1}`);
+                        hasErrors = true;
+                        break;
+                    }
+
+                    // Check for inconsistent indentation
+                    if (line.match(/^\s+/) && line.match(/^\s+/)[0].length % 2 !== 0) {
+                        updateStatus(`Warning: Odd indentation on line ${i + 1}`);
+                        hasErrors = true;
+                        break;
+                    }
+                }
+
+                if (!hasErrors) {
+                    updateStatus('YAML looks valid');
+                }
+            } catch (error) {
+                updateStatus('Validation error');
+            }
+        }
+
+        function clearEditor() {
+            editor.setValue('');
+            updateStatus('Cleared');
+        }
+
+        function loadSample() {
+            const sample = `# Kubernetes Deployment
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: nginx-deployment
+  labels:
+    app: nginx
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: nginx
+  template:
+    metadata:
+      labels:
+        app: nginx
+    spec:
+      containers:
+      - name: nginx
+        image: nginx:1.21
+        ports:
+        - containerPort: 80
+        env:
+        - name: ENV_VAR
+          value: "production"
+        resources:
+          limits:
+            cpu: 500m
+            memory: 512Mi
+          requests:
+            cpu: 250m
+            memory: 256Mi`;
+
+            editor.setValue(sample);
+            updateStatus('Sample loaded');
+        }
+
+        // Mobile optimization
+        if ('ontouchstart' in window) {
+            // Increase touch target size on mobile
+            document.querySelectorAll('button').forEach(btn => {
+                btn.style.minHeight = '44px';
+                btn.style.fontSize = '16px';
+            });
+        }
+    </script>
+</body>
+</html>
