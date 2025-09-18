@@ -1,52 +1,17 @@
 
 // YAML Schema for validation
-const playlistYamlSchema = {
-    type: "object",
-    properties: {
-        title: { type: "string", default: "Playlist" },
-        autoplay: { type: "boolean", default: true },
-        loop: { type: "integer", default: -1 },
-        speed: { type: "number" },
-        controls: { type: "boolean" },
-        playing: { type: "integer" },
-        onStop: {
-            type: "object",
-            properties: {
-                goBack: { type: "boolean" }
-            }
-        },
-        media: {
-            type: "array",
-            items: {
-                type: "object",
-                properties: {
-                    type: { type: "string", enum: ["video", "audio", "image"], default: "video"},
-                    url: { type: "string" },
-                    poster: { type: "string" },
-                    banner: { type: "string" },
-                    title: { type: "string" },
-                    duration: { type: "number" },
-                    start: { type: "string", default: '0:00' },
-                    end: { type: "string", default: '' },
-                    speed: { type: "number" },
-                    controls: { type: "boolean" },
-                    loop: { type: "integer" }
-                },
-                required: ["type", "url", "title"]
-            }
-        }
-    },
-    required: ["media"]
-};
 
-const validate = (new ajv7.Ajv()).compile(playlistYamlSchema);
+
+const validateHome = (new ajv7.Ajv({
+    coerceTypes: true
+})).compile(playlistDataSchema);
 
 let currentConfig = null;
 let currentMediaIndex = 0;
 let mediaElements = [];
 let currentMediaLoopCount = 0;
 
-document.querySelector('label[for="playlist-yaml-editor"]').title = jsyaml.dump(playlistYamlSchema, { flowLevel: 5 })
+document.querySelector('label[for="playlist-yaml-editor"]').title = jsyaml.dump(playlistDataSchema, { flowLevel: 5 })
 const playlistYamlEditor = CodeMirror.fromTextArea(document.getElementById('playlist-yaml-editor'), {
     mode: 'text/x-yaml',
     theme: 'dracula',
@@ -139,7 +104,7 @@ function saveConfig(config) {
 }
 
 function validateConfig(config) {
-    if (!validate(config)) {
+    if (!validateHome(config)) {
         const errors = validate.errors.map(err => `${err.instancePath} ${err.message}`).join(', ');
         document.getElementById('validation-status').innerHTML = '<span style="color: red;">Validation errors: ' + errors + '</span>';
         return false;

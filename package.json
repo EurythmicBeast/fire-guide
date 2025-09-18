@@ -1,5 +1,11 @@
 {
   "devDependencies": {
+    "firebase-tools": "^14.16.0",
     "supabase": "^2.34.3"
+  },
+  "scripts": {
+    "s:hosting": "firebase serve --only hosting",
+    "d:hosting": "firebase deploy --only hosting",
+    "d:fetcher": "supabase functions deploy fetcher"
   }
 }

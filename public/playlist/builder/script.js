@@ -38,7 +38,7 @@ async function checkAuth() {
 // checkAuth();
 
 function makeEditor(idValue, modeValue, conf) {
-  const yamlEditor = CodeMirror.fromTextArea(document.getElementById(idValue), {
+  const editor = CodeMirror.fromTextArea(document.getElementById(idValue), {
     mode: modeValue,
     theme: "dracula",
     lineNumbers: true,
@@ -57,12 +57,17 @@ function makeEditor(idValue, modeValue, conf) {
     // value: ``,
     ...conf
   });
-  yamlEditor.refresh();
-  return yamlEditor;
+  editor.refresh();
+  return editor;
 }
 
 const documentURLInput = document.getElementById("document-url");
-const documentHTMLOutput = makeEditor("document-html-output", "xml/html", { htmlMode: true });
+
+const documentHTMLOutput = makeEditor(
+    "document-html-output",
+    "application/x-ejs", {
+    indentWithTabs: true
+});
 
 const dataSelectorInput = document.getElementById("data-url-selector");
 const dataUrlOutput = document.getElementById("data-url-output");
@@ -281,7 +286,7 @@ function debounce(delay, func) {
 }
 
 function bounceWrap(handler) {
-  const debouncedHander = debounce(1000, handler);
+  const debouncedHander = debounce(500, handler);
 
   function wrapper(event) {
     if (event instanceof KeyboardEvent) {
@@ -294,6 +299,39 @@ function bounceWrap(handler) {
   }
 
   return wrapper;
+}
+
+function loadValuesFromParams(){
+    const pageParams = new URLSearchParams(window.location.search);
+
+    Array.from(document.forms, form => {
+        Array.from(form.elements, formElement => {
+            if (!formElement.id) return;
+
+            const presetValue = pageParams.get(`${form.id}${formElement.id}`);
+
+            if (!presetValue) return;
+
+            formElement.value = presetValue;
+
+        })
+    })
+}
+
+function storeValuesInParams(){
+    const pageParams = new URLSearchParams(window.location.search);
+
+    Array.from(document.forms, form => {
+        Array.from(form.elements, formElement => {
+            if (!formElement.id || !formElement.value) return;
+
+            pageParams.set(`${form.id}${formElement.id}`, formElement.value);
+        })
+    })
+
+    console.log(pageParams)
+
+    // window.state.push()
 }
 
 const fetchingDocument = bounceWrap(fetchDocument);
@@ -316,8 +354,8 @@ defaultBannerInput.addEventListener("change", collectingDisplay);
 
 document.querySelector("form").addEventListener("submit", (e) => {
   e.preventDefault();
-  fetchCollectDisplay();
+  // fetchCollectDisplay();
+  storeValuesInParams();
 });
 
-dataSelectorInput.value = "[data-jsonurl*=MP3]";
-paragraphSelectorInput.value = "p.qu[data-pid], h2.du-textAlign--center[data-pid],.blockTeach div[data-pid]:has(h2)";
+loadValuesFromParams()

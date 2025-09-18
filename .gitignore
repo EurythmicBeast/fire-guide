@@ -99,3 +99,4 @@ dist
 .venv
 /.firestore.rules
 /.firebaserc
+/firestore.rules

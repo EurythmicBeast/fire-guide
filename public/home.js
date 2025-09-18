@@ -2,66 +2,11 @@
 const auth = firebase.auth();
 const db = firebase.firestore();
 
-// YAML Schema for validation
-const dataSchema = {
-    type: "object",
-    properties: {
-        post: { type: [ "string", "null" ] },
-        title: { type: "string" },
-        markdown: { type: "string" },
-        frame: { type: "string" },
-        countdown: { type: "number" },
-        redirect: { type: "string" },
-        show: { type: "string" },
-        generate: {
-            type: ["object", "null"],
-            properties: {
-                context: { type: "string" },
-                yaml: { type: "string" }
-            }
-        },
-        storage: {
-            anyOf: [
-                {
-                    type: ["array"],
-                    items: {
-                        type: ["object"],
-                        properties: {
-                            key: { type: "string" },
-                            value: { anyOf: [
-                                {type:"object"}, {type:"array"}, {type:"string"}, {type:"null"}
-                            ] },
-                        },
-                        required: ["key"]
-                    }
-                },
-                {
-                    type: ["object"],
-                }
-            ]
-        }
-    }
-};
-
-const validateDataSchema = (new ajv7.Ajv()).compile(dataSchema);
-
-let currentUser = null;
-let isAdmin = false;
-let editType = 'post';
-let originalData = null;
-let currentData = null;
-let selectedPostId = null;
-
-document.querySelector('label[for="yaml-editor"]').title = jsyaml.dump(dataSchema, { flowLevel: 5 })
-document.getElementById('yaml-editor').placeholder = jsyaml.dump(dataSchema.properties, { flowLevel: 5 })
-
-const yamlEditor = CodeMirror.fromTextArea(document.getElementById('yaml-editor'), {
-    mode: 'text/x-yaml',
-    theme: 'dracula',
+const editorCommonConfigs = {
+    tabSize: 2,
     lineNumbers: true,
     autoRefresh: true,
     lineWrapping: true,
-    viewportMargin: Infinity,
     indentUnit: 2,
     indentWithTabs: false,
     smartIndent: true,
@@ -71,7 +16,34 @@ const yamlEditor = CodeMirror.fromTextArea(document.getElementById('yaml-editor'
     styleActiveLine: true,
     foldGutter: true,
     gutters: ["CodeMirror-linenumbers", "CodeMirror-foldgutter"],
-    tabSize: 2,
+};
+
+const validateDataSchema = (new ajv7.Ajv({
+    coerceTypes: true
+})).compile(homeDataSchema);
+
+let currentUser = null;
+let isAdmin = false;
+let editType = 'post';
+let originalData = null;
+let currentData = null;
+let selectedPostId = null;
+
+document.querySelector('label[for="yaml-editor"]').title = jsyaml.dump(homeDataSchema)
+const yamlEditorElement = document.getElementById('yaml-editor');
+
+const yamlDumpOptions = {
+    flowLevel: 5 ,
+};
+
+yamlEditorElement.placeholder = jsyaml.dump(homeDataSchema.properties);
+
+const yamlEditor = CodeMirror.fromTextArea(yamlEditorElement, {
+    ...editorCommonConfigs,
+    value: yamlEditorElement.value,
+    viewportMargin: Infinity,
+    mode: 'text/x-yaml',
+    theme: 'dracula',
     extraKeys: {
         "Tab": function(cm) {
             if (cm.somethingSelected()) {
@@ -86,7 +58,6 @@ const yamlEditor = CodeMirror.fromTextArea(document.getElementById('yaml-editor'
         "Ctrl-/": "toggleComment",
         "Cmd-/": "toggleComment"
     },
-    value: ``
 });
 yamlEditor.refresh();
 
@@ -100,7 +71,7 @@ function isAdminMode() {
     // - no specific post
     // - mode=admin
     const params = new URLSearchParams(window.location.search);
-    return !params.get('post') || params.get('mode') == 'admin';
+    return !params.get('post') || params.get('mode') === 'admin';
 }
 
 // Authentication functions
@@ -112,7 +83,7 @@ function login() {
 }
 
 function logout() {
-    if (prompt('Are you sure you want to logout? (y/[n])').toLowerCase().trim() === 'y') {
+    if (confirm('Are you sure you want to logout?')) {
         auth.signOut();
     }
 }
@@ -123,10 +94,10 @@ auth.onAuthStateChanged(async function(user) {
     isAdmin = user && isAdminMode() && await checkAdminStatus(user.uid);
 
     updateUI();
-    loadGuestContent();
+    await loadGuestContent();
 
     if (isAdmin) {
-        loadAdminItems();
+        await loadAdminItems();
     }
 
 });
@@ -176,7 +147,7 @@ async function pullData() {
             originalData = doc.data();
             currentData = { ...originalData };
             validateDataSchema(currentData);
-            const yamlText = jsyaml.dump(currentData);
+            const yamlText = jsyaml.dump(currentData, yamlDumpOptions);
             yamlEditor.setValue(yamlText);
             updateStatus('Data loaded successfully', 'success');
             updateDiff();
@@ -199,7 +170,7 @@ async function previewData() {
     }
 
     updateDiff();
-    processAndDisplayContent(data)
+    await processAndDisplayContent(data)
 }
 
 async function pushData() {
@@ -218,7 +189,7 @@ async function pushData() {
             updateStatus('Data deleted successfully', 'success');
             originalData = currentData = null;
             updateDiff();
-            loadAdminItems(); // Refresh the select list
+            await loadAdminItems(); // Refresh the select list
         } else {
             updateStatus('Data deletion canceled', 'success');
         }
@@ -240,7 +211,7 @@ async function pushData() {
         originalData = { ...data };
         currentData = { ...data };
         updateDiff();
-        loadAdminItems(); // Refresh the select list
+        await loadAdminItems(); // Refresh the select list
     } catch (error) {
         updateStatus('Error saving data: ' + error.message, 'error');
     }
@@ -255,11 +226,10 @@ function diffData() {
         const newData = jsyaml.load(yamlText);
         currentData = newData;
 
-        const originalYaml = jsyaml.dump(originalData);
-        const newYaml = jsyaml.dump(newData);
+        const originalYaml = jsyaml.dump(originalData, yamlDumpOptions);
+        const newYaml = jsyaml.dump(newData, yamlDumpOptions);
 
-        const diff = Diff.createPatch('data', originalYaml, newYaml, 'Original', 'Current');
-        return diff;
+        return  Diff.createPatch('data', originalYaml, newYaml, 'Original', 'Current');
     } catch (error) {
         return 'Error creating diff: ' + error.message;
     }
@@ -360,7 +330,7 @@ async function loadGuestContent() {
             }
         }
 
-        processAndDisplayContent(data);
+        await processAndDisplayContent(data);
     } catch (error) {
         displayContentError(error)
     }
@@ -473,18 +443,18 @@ function displayContent(data) {
         </div>`;
 
         // TODO: deprecate this
-        if (typeof(data.storage) === 'array') {
-            data.storage.forEach(item => {
-                if (!item.value) {
-                    localStorage.removeItem(item.key);
-                } else if (typeof(item.value) === 'string') {
-                    localStorage.setItem(item.key, item.value);
-                } else {
-                    localStorage.setItem(item.key, JSON.stringify(item.value));
-                }
-
-            });
-        }
+        // if (typeof(data.storage) === 'array') {
+        //     data.storage.forEach(item => {
+        //         if (!item.value) {
+        //             localStorage.removeItem(item.key);
+        //         } else if (typeof(item.value) === 'string') {
+        //             localStorage.setItem(item.key, item.value);
+        //         } else {
+        //             localStorage.setItem(item.key, JSON.stringify(item.value));
+        //         }
+        //
+        //     });
+        // }
 
         if (typeof(data.storage) === 'object') {
             Object.keys(data.storage).forEach(key => {
