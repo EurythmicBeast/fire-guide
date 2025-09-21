@@ -9,31 +9,32 @@ const anonKey = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsIn
 
 const sb = createClient("https://muubgxcwooykjaafdejj.supabase.co", anonKey);
 
-async function checkAuth() {
-  const {
-    data: {user},
-  } = await sb.auth.getUser();
-
-  if (user) {
-    return;
-  }
-
-  const promptedUserEmail = prompt("User Email");
-
-  if (!promptedUserEmail) {
-    console.error("User must be Signed in to use document fetch features");
-  }
-
-  const {data, error} = await sb.auth.signInWithOtp({
-    email: promptedUserEmail,
-    options: {
-      // set this to false if you do not want the user to be automatically signed up
-      shouldCreateUser: false,
-      //emailRedirectTo: window.location.href,
-      emailRedirectTo: "javascript:window.close()",
-    },
-  });
-}
+//
+// async function checkAuth() {
+//   const {
+//     data: {user},
+//   } = await sb.auth.getUser();
+//
+//   if (user) {
+//     return;
+//   }
+//
+//   const promptedUserEmail = prompt("User Email");
+//
+//   if (!promptedUserEmail) {
+//     toasting("Auth", "User must be Signed in to use document fetch features");
+//   }
+//
+//   const {data, error} = await sb.auth.signInWithOtp({
+//     email: promptedUserEmail,
+//     options: {
+//       // set this to false if you do not want the user to be automatically signed up
+//       shouldCreateUser: false,
+//       //emailRedirectTo: window.location.href,
+//       emailRedirectTo: "javascript:window.close()",
+//     },
+//   });
+// }
 
 // checkAuth();
 
@@ -80,6 +81,8 @@ const collectionOutput = makeEditor("collection-output", 'text/json');
 
 const parser = new DOMParser();
 
+const toastMessageElement = document.getElementById("messageToast");
+
 async function fetchDocument() {
   const url = documentURLInput.value;
   if (!url) {
@@ -102,6 +105,7 @@ async function fetchDocument() {
   -H 'Content-Type: application/json' \
   --data '{"name":"Functions"}'
   */
+  toasting('Fetching', url);
 
   await fetch("https://muubgxcwooykjaafdejj.supabase.co/functions/v1/fetcher", {
     method: "POST",
@@ -119,7 +123,7 @@ async function fetchDocument() {
   .catch(error => {
     // const errorMessage = error.context?.message;
     const { context: { message } } = error;
-    console.log("Function returned an error", message);
+    toasting("Function returned an error", message);
   })
   .then(async res => {
     const { text } = await res.json();
@@ -145,7 +149,8 @@ function getDataUrl() {
     ?.dataset.jsonurl;
 
   dataUrlOutput.value = extractedURL || "";
-  // fetchCollectDisplay();
+
+  toasting("Extracted URL from document.", dataUrlOutput.value);
 }
 
 function displayParagraphTexts() {
@@ -158,16 +163,19 @@ function displayParagraphTexts() {
     "text/html"
   );
 
-  const paragraphOutputValue = Array.from(
+  const allParagraphs = Array.from(
     targetDocument.querySelectorAll(paragraphSelectorInput.value)
-  ).reduce(
+  );
+
+  const paragraphOutputValue = allParagraphs.reduce(
     (acc, paragraph) => {
-      return acc + paragraph.textContent + "\n";
+      return acc + paragraph.textContent.trim() + "\n";
     },
     ""
   );
   paragraphOutput.setValue(paragraphOutputValue);
 
+  toasting("Paragraphs found", `Count: ${allParagraphs.length}`);
 }
 
 
@@ -184,6 +192,8 @@ function fetchCollectDisplay() {
     documentHTMLOutput.getValue(),
     "text/html"
   );
+
+  toasting("Fetching URL data", dataUrlOutput.value);
 
   fetch(dataUrlOutput.value, {cache: "force-cache"})
     .then(async (res) => {
@@ -204,10 +214,10 @@ function fetchCollectDisplay() {
         alert("No Data could be extracted from Data");
       }
 
-      const title = metaRoot.title;
+      const title = metaRoot.title.trim();
       const audioSrc = metaRoot.file.url;
       const markersDataByPid = metaRoot.markers.markers.reduce(
-        (acc, marker, index) => {
+        (acc, marker) => {
           acc[marker.mepsParagraphId.toString()] = marker;
           return acc;
         },
@@ -247,7 +257,7 @@ function fetchCollectDisplay() {
 
           acc.at(-1).end = marker.startTime;
           let newEntry = {
-            title: paragraph.textContent,
+            title: paragraph.textContent.trim(),
             start: marker.startTime,
             end: "",
             type: "video",
@@ -285,14 +295,27 @@ function debounce(delay, func) {
   };
 }
 
+function toasting(header, message, options = {}, show = true) {
+  console.log(header, message);
+  const clonedElement = toastMessageElement.cloneNode(true);
+
+  clonedElement.querySelector('.toast-header').innerText = header;
+  clonedElement.querySelector('.toast-body').innerText = message;
+  toastMessageElement.parentNode.appendChild(clonedElement)
+
+  const toast = new bootstrap.Toast(clonedElement, { ...options });
+  if (show) toast.show();
+  return toast;
+}
+
 function bounceWrap(handler) {
-  const debouncedHander = debounce(500, handler);
+  const debouncedHandler = debounce(500, handler);
 
   function wrapper(event) {
     if (event instanceof KeyboardEvent) {
       if (!event.keyup) return;
 
-      return debouncedHander(event);
+      return debouncedHandler(event);
     }
 
     return handler(event);
@@ -301,38 +324,20 @@ function bounceWrap(handler) {
   return wrapper;
 }
 
-function loadValuesFromParams(){
-    const pageParams = new URLSearchParams(window.location.search);
-
-    Array.from(document.forms, form => {
-        Array.from(form.elements, formElement => {
-            if (!formElement.id) return;
-
-            const presetValue = pageParams.get(`${form.id}${formElement.id}`);
-
-            if (!presetValue) return;
-
-            formElement.value = presetValue;
-
-        })
-    })
-}
-
-function storeValuesInParams(){
-    const pageParams = new URLSearchParams(window.location.search);
-
-    Array.from(document.forms, form => {
-        Array.from(form.elements, formElement => {
-            if (!formElement.id || !formElement.value) return;
-
-            pageParams.set(`${form.id}${formElement.id}`, formElement.value);
-        })
-    })
-
-    console.log(pageParams)
-
-    // window.state.push()
-}
+// function storeValuesInParams(){
+//     const pageParams = new URLSearchParams(window.location.search);
+//
+//     Array.from(document.forms, form => {
+//         Array.from(form.elements, formElement => {
+//             if (!formElement.id || !formElement.value) return;
+//
+//             pageParams.set(`${form.id}${formElement.id}`, formElement.value);
+//         })
+//     })
+//
+//     console.log(pageParams)
+//     // window.state.push()
+// }
 
 const fetchingDocument = bounceWrap(fetchDocument);
 documentURLInput.addEventListener("change", fetchingDocument);
@@ -342,7 +347,8 @@ const gettingDataUrl = bounceWrap(getDataUrl);
 documentHTMLOutput.on("change", gettingDataUrl);
 dataSelectorInput.addEventListener("change", gettingDataUrl);
 
-const displayingParagraphTexts = bounceWrap(displayParagraphTexts);
+// const displayingParagraphTexts = bounceWrap(displayParagraphTexts);
+const displayingParagraphTexts = displayParagraphTexts;
 documentHTMLOutput.on("change", displayingParagraphTexts);
 paragraphSelectorInput.addEventListener("change", displayingParagraphTexts);
 
@@ -354,8 +360,36 @@ defaultBannerInput.addEventListener("change", collectingDisplay);
 
 document.querySelector("form").addEventListener("submit", (e) => {
   e.preventDefault();
-  // fetchCollectDisplay();
-  storeValuesInParams();
+  fetchCollectDisplay();
 });
+
+async function copyForAttribute(event){
+    await navigator.clipboard.writeText(event.target.attributes.for.value);
+}
+
+document.querySelectorAll('label[for]').forEach(labelElement => {
+    if (!labelElement.attributes.for) return;
+
+    labelElement.title = labelElement.attributes.for.value;
+    labelElement.addEventListener('dblclick', copyForAttribute);
+})
+
+function loadValuesFromParams(){
+  const pageParams = new URLSearchParams(window.location.search);
+
+  Array.from(document.forms, form => {
+    Array.from(form.elements, formElement => {
+      if (!formElement.id) return;
+
+      const presetValue = pageParams.get(formElement.id);
+
+      if (!presetValue) return;
+
+      formElement.value = presetValue;
+
+      formElement.dispatchEvent(new Event('change'));
+    })
+  })
+}
 
 loadValuesFromParams()

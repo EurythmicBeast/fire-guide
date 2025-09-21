@@ -4,8 +4,8 @@
     "supabase": "^2.34.3"
   },
   "scripts": {
-    "s:hosting": "firebase serve --only hosting",
-    "d:hosting": "firebase deploy --only hosting",
-    "d:fetcher": "supabase functions deploy fetcher"
+    "serve:hosting": "firebase serve --only hosting",
+    "deploy:hosting": "firebase deploy --only hosting",
+    "deploy:fetcher": "supabase functions deploy fetcher"
   }
 }

@@ -134,7 +134,7 @@ function validateAndSave() {
 
 function isEditorMode() {
     const params = new URLSearchParams(window.location.search);
-    return !params.get('id') || params.get('mode') == 'edit';
+    return !params.get('id') || params.get('mode') === 'edit';
 }
 
 document.getElementById('editor-container-ctrl').style.display = isEditorMode() ? 'block' : 'none';
@@ -364,9 +364,6 @@ function nextMedia() {
     const endMessage = document.createElement('div');
     endMessage.innerHTML = '<p><strong>Playlist ended</strong></p>';
     playerContainer.appendChild(endMessage);
-    return;
-
-
 }
 
 // Navigate to previous media

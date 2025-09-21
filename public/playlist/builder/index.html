@@ -32,10 +32,24 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/fold/foldgutter.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/fold/indent-fold.min.js"></script>
 
-  <!-- Supabase Scripts -->
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <!-- supabase Scripts -->
+  <!-- script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4/dist/umd/supabase.min.js"></script>
 </head>
 <body>
+<div class="position-fixed bottom-0 end-0 p-3" style="z-index: 11">
+
+    <div class="toast" role="alert" aria-live="assertive" aria-atomic="true" id="messageToast">
+        <div class="toast-header">
+            <strong class="me-auto">Notification</strong>
+            <button type="button" class="btn-close" data-bs-dismiss="toast" aria-label="Close"></button>
+        </div>
+        <div class="toast-body">
+            Hello, this is a Bootstrap toast!
+        </div>
+    </div>
+</div>
+
 <div class="container mt-5">
   <div class="row justify-content-center">
     <div class="col-md-8">
@@ -128,7 +142,7 @@
           <textarea
             class="form-control"
             id="paragraphs-output"
-            style="field-sizing: content"
+            style="'field-sizing': content;"
             onload=""
           ></textarea>
         </div>
@@ -141,16 +155,13 @@
             class="form-control"
             id="collection-output"
             rows="4"
-            style="field-sizing: content"
+            style="'field-sizing': content;"
           ></textarea>
         </div>
-
-        <button class="btn btn-primary">Submit</button>
       </form>
     </div>
   </div>
 </div>
-<dialog></dialog>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.0/js/bootstrap.bundle.min.js"></script>
 <script src="script.js"></script>

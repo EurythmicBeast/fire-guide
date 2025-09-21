@@ -22,6 +22,38 @@ const validateDataSchema = (new ajv7.Ajv({
     coerceTypes: true
 })).compile(homeDataSchema);
 
+
+const pageTitle = document.getElementById("window-title")
+
+const contentDisplay = document.getElementById('content-display');
+const countdownContainer = document.getElementById('countdown-container');
+const countdownDisplay = document.getElementById('countdown');
+
+const loginBtn = document.getElementById('login-btn');
+const logoutBtn = document.getElementById('logout-btn');
+const userInfo = document.getElementById('user-info');
+const adminPanel = document.getElementById('admin-panel');
+const showAdmin = document.getElementById('show-admin');
+const showAdminCtrl = document.getElementById('show-admin-ctrl');
+
+const itemCategorySelect = document.getElementById('category-select');
+const itemSelect = document.getElementById('item-select');
+const itemNameEdit = document.getElementById('item-name')
+
+const yamlEditorElement = document.getElementById('yaml-editor');
+
+const diffDisplay = document.getElementById('diff-display');
+const showDiff = document.getElementById('show-diff');
+
+const PostCollectionId = 'posts';
+const UserCollectionId = 'users';
+
+const HomePostDocumentId = 'home';
+const GuestPostDocumentId = 'guest';
+
+const RootCategoryValues = ['', '!']
+
+
 let currentUser = null;
 let isAdmin = false;
 let editType = 'post';
@@ -30,7 +62,6 @@ let currentData = null;
 let selectedPostId = null;
 
 document.querySelector('label[for="yaml-editor"]').title = jsyaml.dump(homeDataSchema)
-const yamlEditorElement = document.getElementById('yaml-editor');
 
 const yamlDumpOptions = {
     flowLevel: 5 ,
@@ -97,7 +128,7 @@ auth.onAuthStateChanged(async function(user) {
     await loadGuestContent();
 
     if (isAdmin) {
-        await loadAdminItems();
+        await loadAdmin();
     }
 
 });
@@ -105,7 +136,7 @@ auth.onAuthStateChanged(async function(user) {
 // Check if user is admin
 async function checkAdminStatus(uid) {
     try {
-        const doc = await db.collection('users').doc(uid).get();
+        const doc = await db.collection(UserCollectionId).doc(uid).get();
         return doc.exists && doc.data().role === 'admin';
     } catch (error) {
         console.error('Error checking admin status:', error);
@@ -115,13 +146,6 @@ async function checkAdminStatus(uid) {
 
 // Update UI based on auth state
 function updateUI() {
-    const loginBtn = document.getElementById('login-btn');
-    const logoutBtn = document.getElementById('logout-btn');
-    const userInfo = document.getElementById('user-info');
-    const adminPanel = document.getElementById('admin-panel');
-    const showAdmin = document.getElementById('show-admin');
-    const showAdminCtrl = document.getElementById('show-admin-ctrl');
-
     loginBtn.style.display = currentUser ? 'none' : 'inline-block';
     logoutBtn.style.display = currentUser ? 'inline-block' : 'none';
     userInfo.textContent = currentUser ? `Logged in as: ${currentUser.displayName || currentUser.email}` : 'Not logged in (Guest)';
@@ -132,16 +156,15 @@ function updateUI() {
 
 // Data operations
 async function pullData() {
-    const itemName = document.getElementById('item-name').value || document.getElementById('item-select').value;
+    const itemNameToPull = itemSelect.value || itemNameEdit.value;
 
-    if (!itemName) {
+    if (!itemNameToPull) {
         updateStatus('Please select or enter an item name', 'error');
         return;
     }
 
     try {
-        const collection = editType === 'post' ? 'posts' : 'users';
-        const doc = await db.collection(collection).doc(itemName).get();
+        const doc = await db.collection(getCollection()).doc(itemNameToPull).get();
 
         if (doc.exists) {
             originalData = doc.data();
@@ -174,22 +197,23 @@ async function previewData() {
 }
 
 async function pushData() {
-    const collection = editType === 'post' ? 'posts' : 'users';
-    const itemName = document.getElementById('item-name').value || document.getElementById('item-select').value;
+    const itemName = itemNameEdit.value || itemSelect.value;
     const yamlText = yamlEditor.getValue();
+
 
     if (!itemName) {
         updateStatus('Please select or enter an item name', 'error');
         return;
     }
+    const baseCollection = db.collection(getCollection())
 
-    if (!yamlText && !document.getElementById('item-name').value) {
+    if (!yamlText && !itemNameEdit.value) {
         if (confirm(`Please confirm wanting to DELETE ${itemName}`)) {
-            await db.collection(collection).doc(itemName).delete();
+            await baseCollection.doc(itemName).delete();
             updateStatus('Data deleted successfully', 'success');
             originalData = currentData = null;
             updateDiff();
-            await loadAdminItems(); // Refresh the select list
+            await loadAdmin(); // Refresh the select list
         } else {
             updateStatus('Data deletion canceled', 'success');
         }
@@ -206,12 +230,12 @@ async function pushData() {
             return
         }
 
-        await db.collection(collection).doc(itemName).set(data);
+        await baseCollection.doc(itemName).set(data);
         updateStatus('Data saved successfully', 'success');
         originalData = { ...data };
         currentData = { ...data };
         updateDiff();
-        await loadAdminItems(); // Refresh the select list
+        await loadAdmin(); // Refresh the select list
     } catch (error) {
         updateStatus('Error saving data: ' + error.message, 'error');
     }
@@ -236,10 +260,7 @@ function diffData() {
 }
 
 function updateDiff() {
-    const diffDisplay = document.getElementById('diff-display');
-    const showDiff = document.getElementById('show-diff').checked;
-
-    if (!showDiff) {
+    if (!showDiff.checked) {
         return;
     }
 
@@ -250,57 +271,129 @@ function updateDiff() {
 }
 
 // UI helpers
-function toggleEditType() {
+async function toggleEditType() {
     editType = document.querySelector('input[name="edit-type"]:checked').value;
-    loadAdminItems();
+    await loadAdmin();
 }
 
 function toggleAdmin() {
-    const adminDisplay = document.getElementById('admin-panel');
-    const showAdmin = document.getElementById('show-admin').checked;
-    adminDisplay.style.display = showAdmin ? 'block' : 'none';
+    adminPanel.style.display = showAdmin.checked ? 'block' : 'none';
 }
 
 function toggleDiff() {
-    const diffDisplay = document.getElementById('diff-display');
-    const showDiff = document.getElementById('show-diff').checked;
-    diffDisplay.style.display = showDiff ? 'block' : 'none';
-    if (showDiff) {
+    diffDisplay.style.display = showDiff.checked ? 'block' : 'none';
+    if (showDiff.checked) {
         updateDiff();
     }
 }
 
-function cancelEdit() {
-    yamlEditor.setValue('');
-    document.getElementById('item-name').value = '';
-    document.getElementById('item-select').value = '';
-    originalData = null;
-    currentData = null;
-    updateStatus('Edit cancelled', 'info');
-    updateDiff();
+// function cancelEdit() {
+//     yamlEditor.setValue('');
+//     itemNameEdit.value = '';
+//     itemSelect.value = '';
+//     originalData = null;
+//     currentData = null;
+//     updateStatus('Edit cancelled', 'info');
+//     updateDiff();
+// }
+
+
+async function loadAdmin() {
+  await loadAdminCategories();
+  await loadAdminItems();
+
+}
+
+function getCollection() {
+  return editType === 'post' ? PostCollectionId : UserCollectionId;
+}
+
+
+async function loadAdminCategories() {
+  // categories
+  try {
+    itemCategorySelect.innerHTML = `
+        <option value="...">Select ${editType} Category...</option>
+        <optgroup label="Special filters:"></optgroup>
+        <option value="!">...categories ( ! )</option>
+        <option value="?">...unknown items ( ? )</option>
+        <option value="*">...categorized items ( * )</option>
+        <option value="**">...altogether: categories + items ( ** )</option>
+        <optgroup label="Explicit Categories:"></optgroup>
+    `;
+
+    const snapshot = await db.collection(getCollection()).where('category', 'in', RootCategoryValues).get();
+
+    snapshot.forEach(doc => {
+      const option = document.createElement('option');
+      option.textContent = doc.id;
+      option.value = doc.id;
+
+      itemCategorySelect.appendChild(option);
+    });
+  } catch (error) {
+    updateStatus('Error loading categories: ' + error.message, 'error');
+  }
+
+  await loadAdminItems()
 }
 
 async function loadAdminItems() {
     if (!isAdmin) return;
 
+    itemSelect.innerHTML = `<option value="">Select ${editType} ( ${itemCategorySelect.value} )...</option>`;
+    const baseCollection = db.collection(getCollection());
+    let snapshotFilter;
+
+    let collection;
+    switch (itemCategorySelect.value) {
+      case '*':
+        // categorized - category has a value
+        collection = baseCollection.where('category', '>', '');
+        break;
+      case '**':
+        // altogether - not filter
+        collection = baseCollection;
+        break;
+      case '?':
+        // filtering unknown/unexpected categories
+        let validCategories = [...RootCategoryValues];
+        itemCategorySelect.querySelectorAll('option')
+          .forEach(optionElement => {
+            if (optionElement.value.match(/^\w+$/)) validCategories.push(optionElement.value);
+          });
+
+        snapshotFilter = ({category}) => {
+          return !validCategories.includes(category);
+        }
+        collection = baseCollection
+        break;
+      case '!':
+        collection = baseCollection.where('category', 'in', RootCategoryValues);
+        break;
+      default:
+        collection = baseCollection.where('category', '==', itemCategorySelect.value);
+        break;
+    }
+
+    // items
     try {
-        const collection = editType === 'post' ? 'posts' : 'users';
-        const snapshot = await db.collection(collection).get();
+      const snapshot = await collection.get();
 
-        const select = document.getElementById('item-select');
-        select.innerHTML = '<option value="">Select item...</option>';
+      snapshot.forEach(doc => {
+        if (!!snapshotFilter && !snapshotFilter(doc.data())) return;
 
-        snapshot.forEach(doc => {
-            let textContent;
-             if (editType === 'user') {
-                const userData = doc.data();
-                textContent = `${ userData.role || 'user' } : ${ userData.displayName || userData.email }`
-             }
-            const option = document.createElement('option');
-            option.textContent = textContent ? `${textContent} (${doc.id})` : doc.id;
-            option.value = doc.id;
+        let textContent;
+        if (editType === UserCollectionId) {
+          const userData = doc.data();
+          textContent = `${ userData.role || 'user' } : ${ userData.displayName || userData.email }`
+        }
 
-            select.appendChild(option);
+        const option = document.createElement('option');
+        option.textContent = textContent ? `${textContent} (${doc.id})` : doc.id;
+        option.value = doc.id;
+
+        itemSelect.appendChild(option);
         });
     } catch (error) {
         updateStatus('Error loading items: ' + error.message, 'error');
@@ -309,22 +402,26 @@ async function loadAdminItems() {
 
 async function loadGuestContent() {
     const postId = getPostId();
+    const basePostCollection = db.collection(PostCollectionId);
 
-    let docRef = db.collection('posts').doc(postId || (currentUser?.uid ? 'home' : 'guest'));
+    let docRef = basePostCollection.doc(postId || (currentUser?.uid ? HomePostDocumentId : GuestPostDocumentId));
 
     if (!postId && currentUser?.uid) {
-        docRef = db.collection('users').doc(currentUser.uid);
+      docRef = db.collection(UserCollectionId).doc(currentUser.uid);
     }
 
     try {
-        const doc = await docRef.get();
         let data = null;
 
+        const doc = await docRef.get();
+
         if (doc.exists) {
-            data = doc.data();
-        } else {
-            // Load default guest data
-            const guestDoc = await db.collection('posts').doc('guest').get();
+          data = doc.data();
+        }
+
+        if (!data) {
+            // attempt default guest data
+            const guestDoc = await basePostCollection.doc(GuestPostDocumentId).get();
             if (guestDoc.exists) {
                 data = guestDoc.data();
             }
@@ -338,7 +435,7 @@ async function loadGuestContent() {
 
 async function processAndDisplayContent(data) {
     if (!data) {
-        document.getElementById('content-display').innerHTML = '<p>No content available</p>';
+        contentDisplay.innerHTML = '<p>No content available</p>';
         return;
     }
 
@@ -378,7 +475,7 @@ async function processAndDisplayContent(data) {
 
         if (data.post) {
             postPath.push(data.post);
-            const subDoc = await db.collection('posts').doc(data.post).get();
+            const subDoc = await db.collection(PostCollectionId).doc(data.post).get();
             if (subDoc.exists) {
                 data = { ...data, ...{ post: null }, ...subDoc.data() }
             } else {
@@ -402,7 +499,7 @@ async function processAndDisplayContent(data) {
 }
 
 function displayContentError(error, message) {
-    document.getElementById('content-display').innerHTML = message || '<p>Error loading content</p>';
+    contentDisplay.innerHTML = message || '<p>Error loading content</p>';
     console.error('Error loading content:', error);
 }
 
@@ -410,20 +507,24 @@ function resizeIframe(obj){
     obj.style.height = window.innerHeight + 'px';
 }
 window.addEventListener('resize', () => {
-    const iframe = document.getElementById('content-display').querySelector('iframe');
+    const iframe = contentDisplay.querySelector('iframe');
     if (iframe) {
         resizeIframe(iframe);
     }
 });
 
-function displayContent(data) {
-    const contentDisplay = document.getElementById('content-display');
-    const countdownContainer = document.getElementById('countdown-container');
+function showStorageValue(event) {
+  const storageValueDisplay = document.getElementById('storage-yaml');
+  if (!storageValueDisplay) return;
 
+  storageValueDisplay.style.display = event.target.checked ? 'block' : 'none'
+}
+
+function displayContent(data) {
     let html = '';
 
     if (data.title) {
-        document.getElementById("window-title").innerText;
+        pageTitle.innerText;
     }
 
     if (data.markdown) {
@@ -437,7 +538,7 @@ function displayContent(data) {
     if (data.storage) {
         // Display storage data as formatted JSON
         html += `<div>
-        <input type="checkbox" id="show-storage" onchange="document.getElementById('storage-yaml').style.display = checked ? 'block' : 'none'" >
+        <input type="checkbox" id="show-storage" onchange="showStorageValue" >
         <label for="show-storage">Show Storage</label>
         <textarea id="storage-yaml" rows="9" style="width: 99%; display: none;" readonly>${jsyaml.dump(data.storage)}</textarea>
         </div>`;
@@ -499,7 +600,7 @@ function displayContent(data) {
     let countdown = data.countdown;
 
     const timer = setInterval(() => {
-        document.getElementById('countdown').textContent = countdown;
+        countdownDisplay.textContent = countdown;
         countdown--;
 
         if (countdown < 0) {
@@ -541,7 +642,7 @@ function updateStatus(message, type, delay) {
     setTimeout(() => {
         if (statusBar.innerHTML === htmlMessage)
         statusBar.innerHTML = '';
-        }, delay || 1000)
+        }, delay || 1000*10)
 }
 
 // Initialize
@@ -550,3 +651,11 @@ window.addEventListener('load', () => {
     updateUI();
 });
 
+itemCategorySelect.addEventListener('change', () => {
+  loadAdminItems()
+})
+
+itemSelect.addEventListener('change', (event) => {
+  itemNameEdit.value = event.target.value;
+  pullData();
+})

@@ -2,6 +2,7 @@
 const homeDataSchema = {
     type: "object",
     properties: {
+        category: { type: [ "string", "null" ], default: null },
         post: { type: [ "string", "null" ] },
         title: { type: "string" },
         markdown: { type: "string" },

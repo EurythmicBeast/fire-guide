@@ -3,11 +3,6 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <link
-			rel="stylesheet"
-			data-name="vs/editor/editor.main"
-			href="https://cdnjs.cloudflare.com/ajax/libs/monaco-editor/0.52.2/min/vs/editor/editor.main.css"
-		/>
 
     <script src="https://cdnjs.cloudflare.com/ajax/libs/firebase/9.23.0/firebase-app-compat.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/firebase/9.23.0/firebase-auth-compat.min.js"></script>
@@ -30,6 +25,7 @@
     <!-- CodeMirror CSS -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/theme/dracula.min.css">
+    <link rel="stylesheet" href="codemirror.css">
 
     <!-- CodeMirror Scripts -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.js"></script>
@@ -41,12 +37,6 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/fold/foldgutter.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/fold/indent-fold.min.js"></script>
 
-    <style>
-        .CodeMirror {
-          border: 1px solid #eee;
-          height: auto;
-        }
-    </style>
     <title id="window-title">Admin Dashboard</title>
 
 </head>
@@ -73,7 +63,7 @@
         <div id="admin-panel" style="display: none;">
             <h2>Admin Panel</h2>
 
-            <div>
+            <div >
                 <input type="radio" id="edit-post" name="edit-type" value="post" checked onchange="toggleEditType()">
                 <label for="edit-post">Edit Post</label>
                 <input type="radio" id="edit-user" name="edit-type" value="user" onchange="toggleEditType()">
@@ -81,9 +71,17 @@
             </div>
 
             <div>
-                <select id="item-select" onchange="document.getElementById('item-name').value = value; pullData();">
+                <label for="category-select"></label>
+                <select id="category-select">
+                    <option value="">Select category...</option>
+                </select>
+
+                <label for="item-select"></label>
+                <select id="item-select">
                     <option value="">Select item...</option>
                 </select>
+
+                <label for="item-name"></label>
                 <input type="text" id="item-name" placeholder="Enter name for new item">
             </div>
 
