@@ -65,10 +65,10 @@ function makeEditor(idValue, modeValue, conf) {
 const documentURLInput = document.getElementById("document-url");
 
 const documentHTMLOutput = makeEditor(
-    "document-html-output",
-    "application/x-ejs", {
+  "document-html-output",
+  "application/x-ejs", {
     indentWithTabs: true
-});
+  });
 
 const dataSelectorInput = document.getElementById("data-url-selector");
 const dataUrlOutput = document.getElementById("data-url-output");
@@ -120,16 +120,16 @@ async function fetchDocument() {
       'Content-Type': 'application/json',
     }
   })
-  .catch(error => {
-    // const errorMessage = error.context?.message;
-    const { context: { message } } = error;
-    toasting("Function returned an error", message);
-  })
-  .then(async res => {
-    const { text } = await res.json();
-    documentHTMLOutput.setValue(text);
-    getDataUrl();
-  })
+    .catch(error => {
+      // const errorMessage = error.context?.message;
+      const {context: {message}} = error;
+      toasting("Function returned an error", message);
+    })
+    .then(async res => {
+      const {text} = await res.json();
+      documentHTMLOutput.setValue(text);
+      getDataUrl();
+    })
 }
 
 function getDataUrl() {
@@ -303,8 +303,9 @@ function toasting(header, message, options = {}, show = true) {
   clonedElement.querySelector('.toast-body').innerText = message;
   toastMessageElement.parentNode.appendChild(clonedElement)
 
-  const toast = new bootstrap.Toast(clonedElement, { ...options });
-  if (show) toast.show();
+  const toast = new bootstrap.Toast(clonedElement, {...options});
+  if (show)
+    toast.show();
   return toast;
 }
 
@@ -363,18 +364,18 @@ document.querySelector("form").addEventListener("submit", (e) => {
   fetchCollectDisplay();
 });
 
-async function copyForAttribute(event){
-    await navigator.clipboard.writeText(event.target.attributes.for.value);
+async function copyForAttribute(event) {
+  await navigator.clipboard.writeText(event.target.attributes.for.value);
 }
 
 document.querySelectorAll('label[for]').forEach(labelElement => {
-    if (!labelElement.attributes.for) return;
+  if (!labelElement.attributes.for) return;
 
-    labelElement.title = labelElement.attributes.for.value;
-    labelElement.addEventListener('dblclick', copyForAttribute);
+  labelElement.title = labelElement.attributes.for.value;
+  labelElement.addEventListener('dblclick', copyForAttribute);
 })
 
-function loadValuesFromParams(){
+function loadValuesFromParams() {
   const pageParams = new URLSearchParams(window.location.search);
 
   Array.from(document.forms, form => {

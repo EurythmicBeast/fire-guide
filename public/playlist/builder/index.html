@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8"/>
-  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
   <title>Playlist Builder</title>
   <base href="${location.href}"/>
   <link
@@ -12,12 +12,12 @@
 
   <!-- CodeMirror CSS -->
   <link
-    rel="stylesheet"
     href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.css"
+    rel="stylesheet"
   />
   <link
-    rel="stylesheet"
     href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/theme/dracula.min.css"
+    rel="stylesheet"
   />
 
   <!-- CodeMirror Scripts -->
@@ -39,15 +39,15 @@
 <body>
 <div class="position-fixed bottom-0 end-0 p-3" style="z-index: 11">
 
-    <div class="toast" role="alert" aria-live="assertive" aria-atomic="true" id="messageToast">
-        <div class="toast-header">
-            <strong class="me-auto">Notification</strong>
-            <button type="button" class="btn-close" data-bs-dismiss="toast" aria-label="Close"></button>
-        </div>
-        <div class="toast-body">
-            Hello, this is a Bootstrap toast!
-        </div>
+  <div aria-atomic="true" aria-live="assertive" class="toast" id="messageToast" role="alert">
+    <div class="toast-header">
+      <strong class="me-auto">Notification</strong>
+      <button aria-label="Close" class="btn-close" data-bs-dismiss="toast" type="button"></button>
     </div>
+    <div class="toast-body">
+      Hello, this is a Bootstrap toast!
+    </div>
+  </div>
 </div>
 
 <div class="container mt-5">
@@ -75,16 +75,16 @@
         </div>
         <!//--  -->
         <div class="mb-3">
-          <label for="document-url" class="form-label">Document URL</label>
+          <label class="form-label" for="document-url">Document URL</label>
           <input
-            type="text"
             class="form-control"
             id="document-url"
             placeholder="Enter URL Selector..."
+            type="text"
           />
         </div>
         <div class="mb-3">
-          <label for="document-html-output" class="form-label"
+          <label class="form-label" for="document-html-output"
           >Document HTML</label
           >
           <textarea
@@ -95,60 +95,60 @@
         </div>
 
         <div class="mb-3">
-          <label for="data-url-selector" class="form-label"
+          <label class="form-label" for="data-url-selector"
           >URL Selector</label
           >
           <input
-            type="text"
             class="form-control"
             id="data-url-selector"
             placeholder="Enter URL Selector..."
+            type="text"
           />
         </div>
 
         <div class="mb-3">
-          <label for="data-url-output" class="form-label">URL Output</label>
-          <input type="text" class="form-control" id="data-url-output"/>
+          <label class="form-label" for="data-url-output">URL Output</label>
+          <input class="form-control" id="data-url-output" type="text"/>
         </div>
 
         <div class="mb-3">
-          <label for="paragraphs-selector" class="form-label"
+          <label class="form-label" for="paragraphs-selector"
           >Paragraph Selector</label
           >
           <input
-            type="text"
             class="form-control"
             id="paragraphs-selector"
             placeholder="Enter Paragraph Selector"
+            type="text"
           />
         </div>
 
         <div class="mb-3">
-          <label for="default-banner" class="form-label"
+          <label class="form-label" for="default-banner"
           >Default Banner</label
           >
           <input
-            type="text"
             class="form-control"
             id="default-banner"
             placeholder="Enter Default Banner..."
+            type="text"
           />
         </div>
 
         <div class="mb-3">
-          <label for="paragraphs-output" class="form-label"
+          <label class="form-label" for="paragraphs-output"
           >Paragraph Output</label
           >
           <textarea
             class="form-control"
             id="paragraphs-output"
-            style="'field-sizing': content;"
             onload=""
+            style="'field-sizing': content;"
           ></textarea>
         </div>
 
         <div class="mb-3">
-          <label for="collection-output" class="form-label"
+          <label class="form-label" for="collection-output"
           >Collection</label
           >
           <textarea

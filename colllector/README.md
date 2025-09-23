@@ -1,5 +1,3 @@
-
-
 ### Note
 
 `files.*.*[*][title,file.url,markers.markers[][mepsParagraphId.to_string(@), startTime]][][][]`
