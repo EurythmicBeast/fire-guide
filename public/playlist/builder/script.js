@@ -38,8 +38,37 @@ const sb = createClient("https://muubgxcwooykjaafdejj.supabase.co", anonKey);
 
 // checkAuth();
 
-function makeEditor(idValue, modeValue, conf) {
-  const editor = CodeMirror.fromTextArea(document.getElementById(idValue), {
+function makeEditor(idValue, modeValue, conf = {}, validators = []) {
+  if (modeValue === 'yaml') {
+    function parseYaml(...args) {
+      return jsyaml.load(...args);
+    }
+
+    validators = [...validators, parseYaml];
+
+    conf = {
+      mode: 'text/x-yaml',
+      tabSize: 2,
+      extraKeys: {
+        "Ctrl-Q": function(cm){ cm.foldCode(cm.getCursor()); },
+        "Tab": function (cm) {
+          if (cm.somethingSelected()) {
+            cm.indentSelection("add");
+          } else {
+            cm.replaceSelection("  ", "end");
+          }
+        },
+        "Shift-Tab": function (cm) {
+          cm.indentSelection("subtract");
+        },
+        "Ctrl-/": "toggleComment",
+        "Cmd-/": "toggleComment"
+      },
+      ...conf
+    }
+  }
+
+  const cmConf = {
     mode: modeValue,
     theme: "dracula",
     lineNumbers: true,
@@ -57,7 +86,38 @@ function makeEditor(idValue, modeValue, conf) {
     gutters: ["CodeMirror-linenumbers", "CodeMirror-foldgutter"],
     // value: ``,
     ...conf
-  });
+  };
+
+  const cmTextarea = document.getElementById(idValue);
+  const validatorPreElement = document.createElement('pre')
+  validatorPreElement.classList.add('validator');
+
+  cmTextarea.insertAdjacentElement('afterend', validatorPreElement);
+  const editor = CodeMirror.fromTextArea(cmTextarea, cmConf);
+  if (validators?.length) {
+    function ValidateAndReport (cm) {
+      const failures = validators.reduce((failed, validator) => {
+        try {
+          if (!validator(cm.getValue())){
+            // failed with now Exception
+            return [...failed, validator.message];
+          }
+        }
+        catch (e) {
+          // failed with Exception
+          return [...failed, e.toString()];
+        }
+        return failed;
+      }, [])
+
+      validatorPreElement.innerHTML = '';
+      if (failures.length) {
+        validatorPreElement.innerHTML = jsyaml.dump(failures);
+      }
+    }
+    editor.on("change", ValidateAndReport);
+  }
+
   editor.refresh();
   return editor;
 }
@@ -66,22 +126,52 @@ const documentURLInput = document.getElementById("document-url");
 
 const documentHTMLOutput = makeEditor(
   "document-html-output",
-  "application/x-ejs", {
+  "htmlmixed", {
     indentWithTabs: true
   });
 
 const dataSelectorInput = document.getElementById("data-url-selector");
 const dataUrlOutput = document.getElementById("data-url-output");
+const mediaDataOutput = makeEditor('media-data-output', 'yaml', {}, []);
 
 const paragraphSelectorInput = document.getElementById("paragraphs-selector");
-const paragraphOutput = makeEditor("paragraphs-output", "text");
+const paragraphOutput = makeEditor("paragraphs-output", "yaml", {}, []);
 
-const defaultBannerInput = document.getElementById("default-banner");
-const collectionOutput = makeEditor("collection-output", 'text/json');
+const minimumMediaDefault = {
+  type: "video",
+  banner: "",
+  loop: 2,
+};
+const mediaDefaultsEditor = makeEditor('default-media', 'yaml', {}, []);
+mediaDefaultsEditor.setValue(jsyaml.dump(minimumMediaDefault));
+
+const collectionOutput = makeEditor("collection-output", 'yaml', {}, []);
 
 const parser = new DOMParser();
 
 const toastMessageElement = document.getElementById("messageToast");
+
+function settingField(fieldInstance, value) {
+  let formElement = fieldInstance
+  let cmEditorInstance = document.querySelector(`#${formElement?.id} + .CodeMirror`)?.CodeMirror;
+
+  if (!fieldInstance.id) {
+    cmEditorInstance = fieldInstance;
+    formElement = cmEditorInstance.getWrapperElement()
+  }
+
+  const changeEvent = new Event('change');
+
+  if (cmEditorInstance) {
+    cmEditorInstance.setValue(value);
+    // cmEditorInstance.triggerOnKeyUp(changeEvent);
+    return;
+  }
+
+  // non cm editor
+  formElement.value = value;
+  formElement.dispatchEvent(changeEvent);
+}
 
 async function fetchDocument() {
   const url = documentURLInput.value;
@@ -127,7 +217,7 @@ async function fetchDocument() {
     })
     .then(async res => {
       const {text} = await res.json();
-      documentHTMLOutput.setValue(text);
+      settingField(documentHTMLOutput, text);
       getDataUrl();
     })
 }
@@ -148,13 +238,63 @@ function getDataUrl() {
   const extractedURL = targetDocument.querySelector(dataSelectorInput.value)
     ?.dataset.jsonurl;
 
-  dataUrlOutput.value = extractedURL || "";
-
+  settingField(dataUrlOutput, extractedURL || "");
   toasting("Extracted URL from document.", dataUrlOutput.value);
 }
 
+async function fetchMediaData() {
+    if (!dataUrlOutput.value) {
+      return;
+    }
+
+  toasting('Fetching data...', dataUrlOutput.value);
+
+  const res = await fetch(dataUrlOutput.value, {cache: "force-cache"})
+  const data = await res.json();
+
+  if (!data) {
+    toasting("No data found");
+    return;
+  }
+
+  // data.files.E.MP3[0]
+  // data.files.HT.MP3[0]
+  const metaRoot = Object.values(Object.values(data.files)?.[0])[0]?.[0];
+
+  if (!metaRoot) {
+    alert("No Data could be extracted from Data", data);
+  }
+
+  const title = metaRoot.title.trim();
+  const mediaSrc = metaRoot.file.url;
+  const markersDataByPid = metaRoot.markers.markers.reduce(
+    (acc, marker) => {
+      acc[marker.mepsParagraphId.toString()] = marker;
+      return acc;
+    },
+    {}
+  );
+
+  if (!markersDataByPid) {
+    toasting("No Marker Data found", metaRoot);
+    return;
+  }
+
+  settingField(
+    mediaDataOutput,
+    jsyaml.dump({
+      title,
+      mediaSrc,
+      markersDataByPid
+    })
+  );
+
+}
+
 function displayParagraphTexts() {
-  if (!paragraphSelectorInput.value || !documentHTMLOutput.getValue()) {
+  if (
+    !paragraphSelectorInput.value ||
+    !documentHTMLOutput.getValue()) {
     return;
   }
 
@@ -163,127 +303,112 @@ function displayParagraphTexts() {
     "text/html"
   );
 
-  const allParagraphs = Array.from(
-    targetDocument.querySelectorAll(paragraphSelectorInput.value)
+  const allParagraphsData = Array.from(
+    targetDocument.querySelectorAll(paragraphSelectorInput.value),
+    (paragraph) => {
+      return {
+        title: paragraph.textContent.trim(),
+        _: {
+          pid: paragraph.dataset.pid.toString()
+        }
+      }
+    }
   );
 
-  const paragraphOutputValue = allParagraphs.reduce(
-    (acc, paragraph) => {
-      return acc + paragraph.textContent.trim() + "\n";
-    },
-    ""
-  );
-  paragraphOutput.setValue(paragraphOutputValue);
+  const paragraphsYAMLValue = jsyaml.dump(allParagraphsData);
+  settingField(paragraphOutput, paragraphsYAMLValue);
 
-  toasting("Paragraphs found", `Count: ${allParagraphs.length}`);
+  toasting("Paragraphs found", `Count: ${allParagraphsData.length}`);
 }
 
 
-function fetchCollectDisplay() {
+function displayCollection() {
   if (
-    !paragraphSelectorInput.value ||
-    !dataUrlOutput.value ||
+    !paragraphOutput.getValue() ||
     !documentHTMLOutput.getValue()
   ) {
     return;
   }
 
-  const targetDocument = parser.parseFromString(
-    documentHTMLOutput.getValue(),
-    "text/html"
-  );
+  let allParagraphsData = []
+  try {
+    allParagraphsData = jsyaml.load(paragraphOutput.getValue());
+  } catch (error) {
+    toasting("Paragraphs needed", error.toString());
+    return;
+  }
 
-  toasting("Fetching URL data", dataUrlOutput.value);
+  let mediaData  = null;
+  try {
+    mediaData = jsyaml.load(mediaDataOutput.getValue())
+  } catch (error) {
+    toasting("Media Data needed", error.toString());
+    return;
+  }
+  if (!mediaData) {
+    return;
+  }
 
-  fetch(dataUrlOutput.value, {cache: "force-cache"})
-    .then(async (res) => {
-      const data = await res.json();
+  const {
+    title,
+    mediaSrc,
+    markersDataByPid
+  } = mediaData;
 
-      if (!data) {
-        alert("No data found");
-        return;
+  let defaultMediaFromUser = {};
+  try {
+    defaultMediaFromUser = jsyaml.load(mediaDefaultsEditor.getValue());
+  } catch (error) {
+    toasting("Default Media Data failed", error.toString());
+    defaultMediaFromUser = minimumMediaDefault;
+  }
+
+  const firstEntry = {
+    title,
+    start: "0:00",
+    end: "",
+    type: "video",
+    url: mediaSrc,
+    ...defaultMediaFromUser,
+  };
+
+  // get paragraphs
+  const collectionData = allParagraphsData.reduce(
+    (acc, paragraphData) => {
+      const marker = markersDataByPid[paragraphData._.pid];
+
+      if (!marker) {
+        console.log("Marker not found:", paragraphData);
+        return acc;
       }
 
-      console.log("Data:", data);
+      // delete meta
+      delete paragraphData._;
 
-      // data.files.E.MP3[0]
-      // data.files.HT.MP3[0]
-      const metaRoot = Object.values(Object.values(data.files)?.[0])[0]?.[0];
+      acc.at(-1).end = marker.startTime;
+      let newEntry = {
+        loop: 2,
+        ...minimumMediaDefault,
+        ...defaultMediaFromUser,
+        ...paragraphData,
 
-      if (!metaRoot) {
-        alert("No Data could be extracted from Data");
-      }
-
-      const title = metaRoot.title.trim();
-      const audioSrc = metaRoot.file.url;
-      const markersDataByPid = metaRoot.markers.markers.reduce(
-        (acc, marker) => {
-          acc[marker.mepsParagraphId.toString()] = marker;
-          return acc;
-        },
-        {}
-      );
-
-      if (!markersDataByPid) {
-        alert("No Marker Data found");
-      }
-
-      // get banner
-      const banner = defaultBannerInput.value;
-
-      const firstEntry = {
-        title,
-        start: "0:00",
+        start: marker.startTime,
         end: "",
-        type: "video",
-        url: audioSrc,
-        banner,
+
+        url: mediaSrc,
       };
 
-      // get paragraphs
-      let paragraphOutputValue = "";
-      const paragraphsData = Array.from(
-        targetDocument.querySelectorAll(paragraphSelectorInput.value)
-      ).reduce(
-        (acc, paragraph) => {
-          const marker = markersDataByPid[paragraph.dataset.pid.toString()];
+      acc.push({...newEntry, });
 
-          if (!marker) {
-            console.log("Marker not found:", paragraph);
-            return acc;
-          }
+      return acc;
+    },
+    [firstEntry]
+  );
 
-          paragraphOutputValue += "\n" + paragraph.textContent;
+  console.log("Paragraphs data:", allParagraphsData);
 
-          acc.at(-1).end = marker.startTime;
-          let newEntry = {
-            title: paragraph.textContent.trim(),
-            start: marker.startTime,
-            end: "",
-            type: "video",
-            loop: 2,
-            url: audioSrc,
-            banner,
-          };
+  settingField(collectionOutput, jsyaml.dump(collectionData));
 
-          acc.push(newEntry);
-
-          return acc;
-        },
-        [firstEntry]
-      );
-
-      console.log("Paragraphs data:", paragraphsData);
-
-      // copy to clipboard
-      const jsonData = JSON.stringify(paragraphsData, null, 2);
-
-      collectionOutput.setValue(jsonData);
-    })
-    .catch((err) => {
-      console.error("Failed: Collection", err);
-      alert(err);
-    });
 }
 
 function debounce(delay, func) {
@@ -295,17 +420,17 @@ function debounce(delay, func) {
   };
 }
 
-function toasting(header, message, options = {}, show = true) {
+function toasting(header, message) {
   console.log(header, message);
   const clonedElement = toastMessageElement.cloneNode(true);
 
-  clonedElement.querySelector('.toast-header').innerText = header;
+  clonedElement.querySelector('.toast-header-title').innerText = header;
   clonedElement.querySelector('.toast-body').innerText = message;
+  clonedElement.querySelector('.toast-time').innerText = (new Date()).toLocaleTimeString();
   toastMessageElement.parentNode.appendChild(clonedElement)
 
-  const toast = new bootstrap.Toast(clonedElement, {...options});
-  if (show)
-    toast.show();
+  const toast = new bootstrap.Toast(clonedElement);
+  toast.show();
   return toast;
 }
 
@@ -348,20 +473,92 @@ const gettingDataUrl = bounceWrap(getDataUrl);
 documentHTMLOutput.on("change", gettingDataUrl);
 dataSelectorInput.addEventListener("change", gettingDataUrl);
 
-// const displayingParagraphTexts = bounceWrap(displayParagraphTexts);
-const displayingParagraphTexts = displayParagraphTexts;
-documentHTMLOutput.on("change", displayingParagraphTexts);
-paragraphSelectorInput.addEventListener("change", displayingParagraphTexts);
+// local no bounce
+documentHTMLOutput.on("change", displayParagraphTexts);
+paragraphSelectorInput.addEventListener("change", displayParagraphTexts);
+// paragraphOutput
 
-const collectingDisplay = bounceWrap(fetchCollectDisplay);
-dataUrlOutput.addEventListener("change", collectingDisplay);
-defaultBannerInput.addEventListener("change", collectingDisplay);
+const fetchingMediaData = bounceWrap(fetchMediaData);
+dataUrlOutput.addEventListener("change", fetchingMediaData);
+// mediaDataOutput
 
-// collectionOutput.addEventListener("change", );
 
-document.querySelector("form").addEventListener("submit", (e) => {
+// const collectingDisplay = bounceWrap(collectionDisplay);
+mediaDataOutput.on("change", displayCollection);
+paragraphOutput.on("change", displayCollection);
+mediaDefaultsEditor.on("change", displayCollection);
+
+document.querySelector("form").addEventListener("submit", async (e) => {
   e.preventDefault();
-  fetchCollectDisplay();
+
+  /*
+  *
+  * [ASYNC] fetchDocument:
+  *   from:
+  *     - documentURLInput [USER]
+  *   to:
+  *     - documentHTMLOutput
+  *
+  * getDataUrl:
+  *   from:
+  *     - dataSelectorInput [USER]
+  *     - documentHTMLOutput
+  *   to:
+  *     - dataUrlOutput
+  *
+  * [ASYNC] fetchMediaData:
+  *   from:
+  *     - dataUrlOutput
+  *   to:
+  *     - mediaDataOutput
+  *
+  * displayParagraphTexts:
+  *   from:
+  *     - paragraphSelectorInput
+  *     - documentHTMLOutput
+  *   to:
+  *     - paragraphOutput
+  *
+  * displayCollection:
+  *   from:
+  *     - paragraphOutput
+  *     - documentHTMLOutput
+  *   to:
+  *     - collectionOutput
+  */
+
+  /*
+  *     - documentURLInput [USER]
+  *     - dataSelectorInput [USER]
+  *     - paragraphSelectorInput [USER]
+  *
+  *     - documentHTMLOutput -  [ASYNC] fetchDocument
+  *     - dataUrlOutput - getDataUrl
+  *     - mediaDataOutput - [ASYNC] fetchMediaData
+  *     - paragraphOutput - displayParagraphTexts
+  *     - collectionOutput - displayCollection
+  * */
+
+  if (!collectionOutput.getValue()) {
+    displayCollection()
+  }
+
+  if (!paragraphOutput.getValue()) {
+    displayParagraphTexts()
+  }
+
+  if (!mediaDataOutput.getValue()) {
+    await fetchMediaData()
+  }
+
+  if (!dataUrlOutput.value) {
+    getDataUrl()
+  }
+
+  if (!documentHTMLOutput.getValue()) {
+    await fetchDocument()
+  }
+
 });
 
 async function copyForAttribute(event) {
@@ -381,14 +578,10 @@ function loadValuesFromParams() {
   Array.from(document.forms, form => {
     Array.from(form.elements, formElement => {
       if (!formElement.id) return;
-
       const presetValue = pageParams.get(formElement.id);
-
       if (!presetValue) return;
 
-      formElement.value = presetValue;
-
-      formElement.dispatchEvent(new Event('change'));
+      settingField(formElement, presetValue);
     })
   })
 }

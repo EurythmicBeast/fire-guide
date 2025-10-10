@@ -4,7 +4,7 @@
   <meta charset="UTF-8"/>
   <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
   <title>Playlist Builder</title>
-  <base href="${location.href}"/>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/js-yaml/4.1.0/js-yaml.min.js"></script>
   <link
     href="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.0/css/bootstrap.min.css"
     rel="stylesheet"
@@ -19,10 +19,17 @@
     href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/theme/dracula.min.css"
     rel="stylesheet"
   />
+  <link
+    href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/fold/foldgutter.css"
+    rel="stylesheet"
+  />
 
   <!-- CodeMirror Scripts -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/yaml/yaml.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/xml/xml.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/javascript/javascript.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/css/css.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/htmlmixed/htmlmixed.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/mode/multiplex.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/edit/matchbrackets.min.js"></script>
@@ -31,17 +38,22 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/fold/foldcode.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/fold/foldgutter.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/fold/indent-fold.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/fold/brace-fold.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/fold/xml-fold.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/fold/markdown-fold.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/fold/comment-fold.js"></script>
 
+  
   <!-- supabase Scripts -->
   <!-- script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4/dist/umd/supabase.min.js"></script>
 </head>
 <body>
 <div class="position-fixed bottom-0 end-0 p-3" style="z-index: 11">
-
   <div aria-atomic="true" aria-live="assertive" class="toast" id="messageToast" role="alert">
     <div class="toast-header">
-      <strong class="me-auto">Notification</strong>
+      <strong class="me-auto toast-header-title">Notification</strong>
+      <small class="toast-time">now</small>
       <button aria-label="Close" class="btn-close" data-bs-dismiss="toast" type="button"></button>
     </div>
     <div class="toast-body">
@@ -124,20 +136,33 @@
         </div>
 
         <div class="mb-3">
-          <label class="form-label" for="default-banner"
-          >Default Banner</label
+          <label class="form-label" for="media-data-output"
+          >Media Data</label
           >
-          <input
+          <textarea
             class="form-control"
-            id="default-banner"
-            placeholder="Enter Default Banner..."
+            id="media-data-output"
+            placeholder="Enter Media Data..."
             type="text"
-          />
+          ></textarea>
+        </div>
+
+        <div class="mb-3">
+          <label class="form-label" for="default-media"
+          >Default Media</label
+          >
+          <textarea
+            class="form-control"
+            id="default-media"
+            placeholder="Enter Default media..."
+            type="text"
+          ></textarea>
+          <pre for="default-media"></pre>
         </div>
 
         <div class="mb-3">
           <label class="form-label" for="paragraphs-output"
-          >Paragraph Output</label
+          >Paragraphs Output</label
           >
           <textarea
             class="form-control"

@@ -29,6 +29,7 @@ const playlistYamlEditor = CodeMirror.fromTextArea(document.getElementById('play
   gutters: ["CodeMirror-linenumbers", "CodeMirror-foldgutter"],
   tabSize: 2,
   extraKeys: {
+    "Ctrl-Q": function(cm){ cm.foldCode(cm.getCursor()); },
     "Tab": function (cm) {
       if (cm.somethingSelected()) {
         cm.indentSelection("add");

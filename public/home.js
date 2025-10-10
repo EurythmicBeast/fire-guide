@@ -75,6 +75,7 @@ const yamlEditor = CodeMirror.fromTextArea(yamlEditorElement, {
   mode: 'text/x-yaml',
   theme: 'dracula',
   extraKeys: {
+    "Ctrl-Q": function(cm){ cm.foldCode(cm.getCursor()); },
     "Tab": function (cm) {
       if (cm.somethingSelected()) {
         cm.indentSelection("add");
@@ -308,19 +309,8 @@ function getCollection() {
 }
 
 
-async function loadAdminCategories() {
-  // categories
+async function fetchCategories() {
   try {
-    itemCategorySelect.innerHTML = `
-        <option value="...">Select ${editType} Category...</option>
-        <optgroup label="Special filters:"></optgroup>
-        <option value="!">...categories ( ! )</option>
-        <option value="?">...unknown items ( ? )</option>
-        <option value="*">...categorized items ( * )</option>
-        <option value="**">...altogether: categories + items ( ** )</option>
-        <optgroup label="Explicit Categories:"></optgroup>
-    `;
-
     const snapshot = await db.collection(getCollection()).where('category', 'in', RootCategoryValues).get();
 
     snapshot.forEach(doc => {
@@ -332,6 +322,24 @@ async function loadAdminCategories() {
     });
   } catch (error) {
     updateStatus('Error loading categories: ' + error.message, 'error');
+  }
+}
+
+async function loadAdminCategories(fetchLatestCategories = false) {
+  // categories
+  itemCategorySelect.innerHTML = `
+        <option value="...">Select ${editType} Category...</option>
+        <optgroup label="Special filters:"></optgroup>
+        <option value="!">...categories ( ! )</option>
+        <option value="?">...unknown items ( ? )</option>
+        <option value="*">...categorized items ( * )</option>
+        <option value="**">...altogether: categories + items ( ** )</option>
+        
+        <optgroup label="Explicit Categories:"></optgroup>
+        <option value="@">...fetch latest ( @ )</option>`;
+
+  if (fetchLatestCategories) {
+    await fetchCategories();
   }
 
   await loadAdminItems()
@@ -370,6 +378,10 @@ async function loadAdminItems() {
     case '!':
       collection = baseCollection.where('category', 'in', RootCategoryValues);
       break;
+    case '@':
+      await loadAdminCategories(true);
+      itemCategorySelect.value = '...';
+      return
     default:
       collection = baseCollection.where('category', '==', itemCategorySelect.value);
       break;
