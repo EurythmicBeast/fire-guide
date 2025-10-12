@@ -173,11 +173,8 @@ function settingField(fieldInstance, value) {
   formElement.dispatchEvent(changeEvent);
 }
 
-async function fetchDocument() {
-  const url = documentURLInput.value;
-  if (!url) {
-    return;
-  }
+async function fetching(url) {
+  toasting('Fetching', url);
 
   /*
   const {data, error} = await sb.functions.invoke("fetcher", {
@@ -195,9 +192,7 @@ async function fetchDocument() {
   -H 'Content-Type: application/json' \
   --data '{"name":"Functions"}'
   */
-  toasting('Fetching', url);
-
-  await fetch("https://muubgxcwooykjaafdejj.supabase.co/functions/v1/fetcher", {
+  return fetch("https://muubgxcwooykjaafdejj.supabase.co/functions/v1/fetcher", {
     method: "POST",
     body: JSON.stringify({
       url,
@@ -210,15 +205,24 @@ async function fetchDocument() {
       'Content-Type': 'application/json',
     }
   })
+    .then(async response => await response.json())
     .catch(error => {
       // const errorMessage = error.context?.message;
       const {context: {message}} = error;
       toasting("Function returned an error", message);
     })
-    .then(async res => {
-      const {text} = await res.json();
+
+}
+
+
+function fetchDocument() {
+  if (!documentURLInput.value) {
+    return;
+  }
+
+  fetching(documentURLInput.value)
+    .then(( { text } ) => {
       settingField(documentHTMLOutput, text);
-      getDataUrl();
     })
 }
 
@@ -468,10 +472,10 @@ function bounceWrap(handler) {
 const fetchingDocument = bounceWrap(fetchDocument);
 documentURLInput.addEventListener("change", fetchingDocument);
 
-const gettingDataUrl = bounceWrap(getDataUrl);
+// local no bounce
 // documentHTMLOutput.addEventListener("change", gettingDataUrl);
-documentHTMLOutput.on("change", gettingDataUrl);
-dataSelectorInput.addEventListener("change", gettingDataUrl);
+documentHTMLOutput.on("change", getDataUrl);
+dataSelectorInput.addEventListener("change", getDataUrl);
 
 // local no bounce
 documentHTMLOutput.on("change", displayParagraphTexts);
@@ -565,8 +569,33 @@ async function copyForAttribute(event) {
   await navigator.clipboard.writeText(event.target.attributes.for.value);
 }
 
+function toggleShowHide(e) {
+  const element = document.querySelector(`#${e.target.dataset.for} + div.CodeMirror`) || document.getElementById(e.target.dataset.for);
+
+  if (!element) {
+    console.error("Could not find targeted element by for attribute", e);
+    return;
+  }
+
+  element.style.display = e.target.checked ? 'block' : 'none';
+}
+
 document.querySelectorAll('label[for]').forEach(labelElement => {
-  if (!labelElement.attributes.for) return;
+  if (!labelElement.attributes.for?.value) return;
+
+  const showHideInputCheck = document.createElement("input");
+  showHideInputCheck.id = `show-hide-${labelElement.attributes.for.value}`
+  showHideInputCheck.type = "checkbox";
+  showHideInputCheck.checked = true;
+
+  showHideInputCheck.dataset.for = labelElement.attributes.for.value;
+
+  const showHideInputLabel = document.createElement("label");
+  showHideInputLabel.innerText = ' '
+
+  labelElement.parentElement.insertBefore(showHideInputCheck, labelElement);
+  labelElement.parentElement.insertBefore(showHideInputLabel, labelElement);
+  showHideInputCheck.addEventListener('change', toggleShowHide)
 
   labelElement.title = labelElement.attributes.for.value;
   labelElement.addEventListener('dblclick', copyForAttribute);
