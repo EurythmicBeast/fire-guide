@@ -40,6 +40,8 @@ const itemSelect = document.getElementById('item-select');
 const itemNameEdit = document.getElementById('item-name')
 
 const yamlEditorElement = document.getElementById('yaml-editor');
+const indentLeft = document.getElementById('editor-indent-left');
+const indentRight = document.getElementById('editor-indent-right');
 
 const diffDisplay = document.getElementById('diff-display');
 const showDiff = document.getElementById('show-diff');
@@ -68,6 +70,19 @@ const yamlDumpOptions = {
 
 yamlEditorElement.placeholder = jsyaml.dump(homeDataSchema.properties);
 
+
+function indentingLeft(cm) {
+  cm.indentSelection("subtract");
+}
+
+function indentingRight(cm) {
+  if (cm.somethingSelected()) {
+    cm.indentSelection("add");
+  } else {
+    cm.replaceSelection("  ", "end");
+  }
+}
+
 const yamlEditor = CodeMirror.fromTextArea(yamlEditorElement, {
   ...editorCommonConfigs,
   value: yamlEditorElement.value,
@@ -76,21 +91,16 @@ const yamlEditor = CodeMirror.fromTextArea(yamlEditorElement, {
   theme: 'dracula',
   extraKeys: {
     "Ctrl-Q": function(cm){ cm.foldCode(cm.getCursor()); },
-    "Tab": function (cm) {
-      if (cm.somethingSelected()) {
-        cm.indentSelection("add");
-      } else {
-        cm.replaceSelection("  ", "end");
-      }
-    },
-    "Shift-Tab": function (cm) {
-      cm.indentSelection("subtract");
-    },
+    "Tab": indentingRight,
+    "Shift-Tab": indentingLeft,
     "Ctrl-/": "toggleComment",
     "Cmd-/": "toggleComment"
   },
 });
 yamlEditor.refresh();
+
+indentLeft.addEventListener('click', () => { indentingLeft(yamlEditor); });
+indentRight.addEventListener('click', () => { indentingRight(yamlEditor); });
 
 // Get post ID from URL parameter
 function getPostId() {
